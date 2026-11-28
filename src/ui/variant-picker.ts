@@ -6,6 +6,7 @@
 import { OBJECT_BY_SHAPE, variantOf, type ObjectColor, type ObjectVariant } from '../core/objects';
 import type { BlockShape } from '../core/types';
 import { fmtCm } from '../core/kallax';
+import { fmtEur } from '../core/finishes';
 import { t, type TKey } from '../core/i18n';
 import { h } from './dom';
 import { segmented, tip } from './controls';
@@ -13,7 +14,7 @@ import { icon } from './icons';
 
 export const variantDims = (v: ObjectVariant) => `${fmtCm(v.size.w)} × ${fmtCm(v.size.d)} × ${fmtCm(v.size.h)} cm`;
 export const variantNote = (v: ObjectVariant | undefined) => (v?.noteKey ? t(v.noteKey as TKey) : '');
-const variantTip = (v: ObjectVariant) => [variantDims(v), variantNote(v)].filter(Boolean).join(' · ');
+const variantTip = (v: ObjectVariant) => [variantDims(v), variantNote(v), v.price != null ? fmtEur(v.price) : ''].filter(Boolean).join(' · ');
 
 /** Ordered type groups of a shape's variants ([] when the variants are not grouped). */
 export function variantGroups(shape: BlockShape): string[] {

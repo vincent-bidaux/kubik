@@ -6,6 +6,8 @@
 import type { InsertType, Item, KallaxItem } from './types';
 import { t, lang, locale } from './i18n';
 import { EKET_COLOR_BY_ID, EKET_LEG_BY_ID, eketDef, eketDims, eketPrice, effectiveEketColor, type EketColorId } from './eket';
+import { colorOf, variantOf } from './objects';
+import type { TKey } from './i18n';
 
 export type FinishId =
   | 'blanc' | 'blanc-brillant' | 'brun-noir' | 'chene-blanchi' | 'chene' | 'noyer' | 'gris';
@@ -137,6 +139,8 @@ export interface BomLine {
   /** Shown as a warning: finish not sold for this model, fallback price used, etc. */
   note?: string;
   kind: 'frame' | 'legs' | 'insert' | 'eket' | 'object';
+  /** Product page (priced catalogue objects: sofas…). */
+  url?: string;
 }
 
 const nominal = (n: number) => Math.round(35 * n + 7);
@@ -170,6 +174,22 @@ export function buildBom(items: Item[], docFinish: FinishId | undefined, basket:
       // legs: one pack of 4 per unit
       const lg = it.legs ? EKET_LEG_BY_ID[it.legs] : undefined;
       if (lg) add({ key: `el:${lg.id}`, label: lg.product, detail: t('bom.eketLegsDetail'), unit: lg.price, kind: 'legs' });
+      continue;
+    }
+    if (it.kind === 'block') {
+      // catalogue objects with an IKEA price (sofas): one line per product × colour (× chaise side)
+      const v = it.shape ? variantOf(it.shape, it.variant) : undefined;
+      if (!it.shape || !v || v.price == null) continue;
+      const c = colorOf(it.shape, v.id, it.color);
+      const cm = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale);
+      const bits = [`${cm(v.size.w)}×${cm(v.size.d)}×${cm(v.size.h)} cm`];
+      if (c) bits.push(t(c.labelKey as TKey));
+      if (v.chaise) bits.push(it.mirror ? t('obj.sofa.chaiseLeftLong') : t('obj.sofa.chaiseRightLong'));
+      add({
+        key: `o:${it.shape}:${v.id}:${c?.id ?? ''}${v.chaise ? (it.mirror ? ':L' : ':R') : ''}`,
+        label: t((v.nameKey ?? v.labelKey) as TKey), detail: bits.join(' · '), unit: v.price, kind: 'object', url: v.url,
+        note: v.priceApprox ? t('bom.notePriceApprox') : undefined,
+      });
       continue;
     }
     if (it.kind !== 'kallax') continue;

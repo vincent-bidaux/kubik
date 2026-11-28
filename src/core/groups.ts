@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { DesignDoc, Item } from './types';
 import { t } from './i18n';
+import { normalizeGroupLayers } from './layer-ops';
 
 /** Visible members of a group. */
 export function groupMembers(items: Item[], gid: string): Item[] {
@@ -78,9 +79,11 @@ export function nextGroupName(doc: DesignDoc): string {
 
 /**
  * Housekeeping after any document change: a group needs at least two members
- * (a lone member is ungrouped), and names of dead groups are dropped.
+ * (a lone member is ungrouped), and names of dead groups are dropped. Groups
+ * are single-layer and contiguous in doc.items (core/layer-ops.ts).
  */
 export function normalizeGroups(doc: DesignDoc): void {
+  normalizeGroupLayers(doc);
   const count = new Map<string, number>();
   for (const it of doc.items) if (it.groupId) count.set(it.groupId, (count.get(it.groupId) ?? 0) + 1);
   for (const it of doc.items) if (it.groupId && (count.get(it.groupId) ?? 0) < 2) delete it.groupId;

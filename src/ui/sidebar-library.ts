@@ -286,7 +286,7 @@ interface Draft {
 const TYPE_TIPS: Partial<Record<BlockShape, TKey>> = {
   box: 'obj.brickTip', cylinder: 'obj.roundTip', square: 'obj.squareTip',
   wall: 'obj.wallTip', window: 'obj.windowTip', door: 'obj.doorTip', skirting: 'obj.skirtingTip', radiator: 'obj.radiatorTip',
-  bed: 'obj.bedTip', lamp: 'obj.lampTip', plant: 'obj.plantTip', desk: 'obj.deskTip', chair: 'obj.chairTip',
+  bed: 'obj.bedTip', lamp: 'obj.lampTip', plant: 'obj.plantTip', desk: 'obj.deskTip', chair: 'obj.chairTip', sofa: 'obj.sofaTip',
   tv: 'obj.tvTip', table: 'obj.tableTip', frame: 'obj.frameTip', human: 'obj.humanTip',
 };
 
@@ -342,8 +342,9 @@ function buildObjectGroups(): HTMLElement[] {
   const tileLabel = h('div', { class: 'tile-label' });
   const tileDims = h('div', { class: 'tile-sub' });
   const tileExtra = h('div', { class: 'tile-sub tile-extra' });
+  const tilePrice = h('div', { class: 'tile-price obj-tile-price' });
   const objTile = h('div', { class: 'lib-tile block-tile', role: 'button', tabindex: '0' },
-    preview, h('div', { class: 'block-tile-text' }, tileLabel, tileDims, tileExtra),
+    preview, h('div', { class: 'block-tile-text' }, tileLabel, tileDims, tileExtra, tilePrice),
     h('span', { class: 'block-grip', 'aria-hidden': 'true' }, icon('grip', 16)));
   tip(objTile, t('obj.tileTip'));
   // "Collisions" of the next objects (remembered): off = they may overlap anything
@@ -383,7 +384,7 @@ function buildObjectGroups(): HTMLElement[] {
     } else if (v && OBJECT_BY_SHAPE[shape].variants) { it.variant = v.id; it.size = { ...v.size }; }
     const c = colorOf(shape, o.variant, o.color);
     if (c) it.color = c.id;
-    if (shape === 'door' && o.mirror) it.mirror = true;
+    if ((shape === 'door' || variantOf(shape, o.variant)?.chaise) && o.mirror) it.mirror = true;
     if (!collideNew) it.collide = false;
     return it;
   };
@@ -440,6 +441,12 @@ function buildObjectGroups(): HTMLElement[] {
     } else if (def.variants) {
       nodes.push(variantPicker({ shape, value: o.variant, onPick: id => { o.variant = id; render(); } }).el);
       const v = variantOf(shape, o.variant);
+      // sofa with a chaise longue: side seen from the front (right by default)
+      if (v?.chaise) nodes.push(inlineRow(t('obj.sofa.chaise'), segmented<'r' | 'l'>({
+        ariaLabel: t('obj.sofa.chaiseAria'), size: 'sm', value: o.mirror ? 'l' : 'r', cls: 'handle-seg chaise-seg',
+        options: [{ value: 'l', label: t('obj.sofa.chaiseLeft') }, { value: 'r', label: t('obj.sofa.chaiseRight') }],
+        onChange: m => { o.mirror = m === 'l'; updateTile(); },
+      }).el));
       if (v?.colors?.length) {
         const cp = colorPicker({ cls: 'lib-colors', onPick: id => { o.color = id; cp.set(v.colors, id); updateTile(); } });
         cp.set(v.colors, colorOf(shape, v.id, o.color)?.id);
@@ -484,10 +491,15 @@ function buildObjectGroups(): HTMLElement[] {
       } else if (shape === 'window') extra = t('obj.sill');
       else if (shape === 'door') extra = o.mirror ? t('obj.handleLeftLong') : t('obj.handleRightLong');
       else if (def.baseZ) extra = t('obj.aboveFloor', { cm: fmtCm(def.baseZ) });
-      else if (v) extra = [variantNote(v), colorLabel(shape, v.id, o.color)].filter(Boolean).join(' · ');
+      else if (v) extra = [variantNote(v), v.chaise ? (o.mirror ? t('obj.sofa.chaiseLeftLong') : t('obj.sofa.chaiseRightLong')) : '', colorLabel(shape, v.id, o.color)].filter(Boolean).join(' · ');
       preview.replaceChildren(shape === 'box' ? boxIsoSVG(s.w, s.d, s.h) : icon(v?.icon ?? def.icon, 40));
     }
     tileDims.textContent = dims;
+    // IKEA price of the product (sofas…)
+    const pv = def.variants && !isParamShape(shape) ? variantOf(shape, o.variant) : undefined;
+    tilePrice.textContent = pv?.price != null ? fmtEur(pv.price) : '';
+    tilePrice.hidden = pv?.price == null;
+    tilePrice.title = pv?.priceApprox ? t('bom.notePriceApprox') : '';
     if (!collideNew) extra = [extra, t('obj.noCollisions')].filter(Boolean).join(' · ');
     tileExtra.textContent = extra;
     tileExtra.hidden = !extra;

@@ -27,7 +27,9 @@ function bomRow(l: BomLine): HTMLElement {
   return h('li', { class: `bom-row kind-${l.kind}${l.unit == null ? ' unpriced' : ''}${l.note ? ' has-note' : ''}` },
     h('span', { class: 'qty' }, `${l.qty}×`),
     h('span', { class: 'bom-main' },
-      h('span', { class: 'bom-label' }, l.label),
+      l.url
+        ? h('a', { class: 'bom-label bom-link', href: l.url, target: '_blank', rel: 'noopener noreferrer', title: t('obj.seeOnIkea') }, l.label, icon('arrowUpRight', 10))
+        : h('span', { class: 'bom-label' }, l.label),
       h('small', { class: 'bom-detail' }, l.detail)),
     h('span', { class: 'bom-price' },
       h('span', { class: 'bom-total' }, l.total != null ? fmtEur(l.total) : '—'),
@@ -51,6 +53,7 @@ export function bomText(b: Bom, title: string): string {
     const price = l.unit == null ? t('bom.textNoPrice')
       : l.qty > 1 ? `${l.qty} × ${fmtEur(l.unit)} = ${fmtEur(l.total!)}` : fmtEur(l.unit);
     out.push(`${l.qty} × ${l.label} (${l.detail}) — ${price}`);
+    if (l.url) out.push(`    ${l.url}`);
     if (l.note) out.push(`    ⚠ ${l.note}`);
   }
   out.push('', t('bom.textTotal', { amount: fmtEur(b.total) }) + (b.unpriced ? ` (+ ${tn('bom.textUnpriced', b.unpriced)})` : ''));

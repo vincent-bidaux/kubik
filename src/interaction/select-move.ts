@@ -6,7 +6,7 @@ import type { Item, Vec3 } from '../core/types';
 import { store } from '../core/store';
 import { ui } from './context';
 import { computePlacement, itemsFree } from './placement';
-import { toast } from '../ui/dom';
+import { toast, isMac } from '../ui/dom';
 import { t } from '../core/i18n';
 import { uid } from '../core/store';
 import { copyGroups, addGroupNames } from './commands';
@@ -56,8 +56,9 @@ export function installSelectMove(vp: ViewportAPI) {
     const id = vp.pickItem(e.clientX, e.clientY);
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
     if (e.ctrlKey) {
-      // Ctrl-drag pans the view, even from an item (OrbitControls); a Ctrl-click still toggles
-      emptyDown = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, additive: true, maxD: 0, toggleId: id ?? undefined };
+      // Ctrl-drag pans the view, even from an item (OrbitControls); a Ctrl-click toggles —
+      // except on macOS, where it is a secondary click (context menu, ui/context-menus.ts)
+      emptyDown = { pid: e.pointerId, x0: e.clientX, y0: e.clientY, additive: true, maxD: 0, toggleId: isMac ? undefined : id ?? undefined };
       return;
     }
     if (!id) {

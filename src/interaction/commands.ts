@@ -1,7 +1,8 @@
 // User commands shared by keyboard shortcuts, inspector and menus.
 // Each command = at most one store.update() (one undo step).
 import { store, uid } from '../core/store';
-import type { Item, Rotation, Settings, ViewPreset, Vec3 } from '../core/types';
+import type { Item, Layer, Rotation, Settings, ViewPreset, Vec3 } from '../core/types';
+import { moveItemsInDoc } from '../core/layer-ops';
 import { angleDiff, frameAngle, isRightAngle, rotateVec, rotatedOrientation, sameFrame, type Axis3 } from '../core/orient';
 import { unionBox, worldSize, collides } from '../core/kallax';
 import { fromFrame, itemOBB, obbFrameBox } from '../core/obb';
@@ -39,6 +40,35 @@ export function selectAll() {
 }
 
 /**
+ * Offset (world vector) putting `items` flush against their own common box
+ * along +X / +Y / +Z — along their own axes when they share an angle (modulo
+ * 90°, the frame of core/obb.ts) — skipping occupied slots. The ⌘D rule, also
+ * used to paste beside the originals. `items` need not be in the document;
+ * items with collisions off neither need a free slot nor block one.
+ */
+export function sideOffset(items: Item[], axis: 'x' | 'y' | 'z' = 'x'): Vec3 {
+  const phi0 = frameAngle(items[0].rotation);
+  const phi = items.every(i => sameFrame(i.rotation, phi0)) ? phi0 : 0;
+  const boxes = items.map(i => obbFrameBox(itemOBB(i), phi));
+  const lo = Math.min(...boxes.map(b => b.min[axis])), hi = Math.max(...boxes.map(b => b.max[axis]));
+  const step = hi - lo;
+  const dir = axis === 'z' ? { x: 0, y: 0, z: 1 } : fromFrame(axis === 'x' ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 }, phi);
+  const at = (it: Item, off: number): Vec3 => ({ x: r3(it.position.x + dir.x * off), y: r3(it.position.y + dir.y * off), z: r3(it.position.z + dir.z * off) });
+  const solid = items.filter(collides);
+  let k = 1;
+  for (; k < 30 && solid.length; k++) {
+    if (itemsFree(solid.map(it => ({ item: it, pos: at(it, step * k) })), [])) break;
+  }
+  const off = step * k;
+  return { x: dir.x * off, y: dir.y * off, z: dir.z * off };
+}
+
+/** Shift positions of draft / detached items by `d` (rounded to 1/1000 cm). */
+export function offsetItems(items: Item[], d: Vec3) {
+  for (const it of items) it.position = { x: r3(it.position.x + d.x), y: r3(it.position.y + d.y), z: r3(it.position.z + d.z) };
+}
+
+/**
  * Duplicate the selection flush against its group box along +X / +Y / +Z,
  * skipping occupied slots. A turned selection (all items at the same angle
  * modulo 90°) is duplicated along its own axes (the frame, core/obb.ts).
@@ -46,27 +76,14 @@ export function selectAll() {
 export function duplicate(axis: 'x' | 'y' | 'z' = 'x') {
   const sel = store.selectedItems();
   if (!sel.length) return;
-  const phi0 = frameAngle(sel[0].rotation);
-  const phi = sel.every(i => sameFrame(i.rotation, phi0)) ? phi0 : 0;
-  const boxes = sel.map(i => obbFrameBox(itemOBB(i), phi));
-  const lo = Math.min(...boxes.map(b => b.min[axis])), hi = Math.max(...boxes.map(b => b.max[axis]));
-  const step = hi - lo;
-  const dir = axis === 'z' ? { x: 0, y: 0, z: 1 } : fromFrame(axis === 'x' ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 }, phi);
-  const at = (it: Item, off: number): Vec3 => ({ x: r3(it.position.x + dir.x * off), y: r3(it.position.y + dir.y * off), z: r3(it.position.z + dir.z * off) });
-  // items with collisions off neither need a free slot nor block one
-  const solid = sel.filter(collides);
-  let k = 1;
-  for (; k < 30 && solid.length; k++) {
-    if (itemsFree(solid.map(it => ({ item: it, pos: at(it, step * k) })), [])) break;
-  }
-  const off = step * k;
+  const off = sideOffset(sel, axis);
   const copies: Item[] = sel.map(it => {
     const c = structuredClone(it) as Item;
     c.id = uid();
-    c.position = at(it, off);
     if (store.isLocked(c)) c.layerId = store.doc.activeLayerId;
     return c;
   });
+  offsetItems(copies, off);
   const names = copyGroups(copies, sel.map(i => i.id));
   store.update(d => { d.items.push(...copies); addGroupNames(d, names); });
   store.select(copies.map(c => c.id), true);
@@ -89,7 +106,12 @@ export function addGroupNames(d: import('../core/types').DesignDoc, names: Recor
 }
 
 // ── groups ──
-/** ⌘G: make one group of the selection (grouped items are merged into the new group). */
+/**
+ * ⌘G: make one group of the selection (grouped items are merged into the new group).
+ * Groups are single-layer: members from several layers all join the layer
+ * holding most of them (tie: the active layer if it is one of them, else the
+ * topmost one), gathered at the place of the first member already there.
+ */
 export function groupSelection() {
   if (warnLocked()) return;
   const sel = editableSelection();
@@ -97,13 +119,32 @@ export function groupSelection() {
   const gid = uid('grp');
   const name = nextGroupName(store.doc);
   const ids = new Set(sel.map(i => i.id));
+  const layerId = majorityLayer(sel);
+  const moved = sel.some(i => i.layerId !== layerId);
   store.update(d => {
-    for (const it of d.items) if (ids.has(it.id)) it.groupId = gid;
+    const anchor = d.items.findIndex(i => ids.has(i.id) && i.layerId === layerId);
+    const members = d.items.filter(i => ids.has(i.id));
+    const rest = d.items.filter(i => !ids.has(i.id));
+    const at = d.items.slice(0, anchor).filter(i => !ids.has(i.id)).length;
+    for (const it of members) { it.groupId = gid; it.layerId = layerId; }
+    rest.splice(at, 0, ...members);
+    d.items = rest;
     d.groups = { ...(d.groups ?? {}), [gid]: { name } };
   });
   store.enteredGroup = null;
   store.select([...ids], true);
-  toast(tn('group.grouped', ids.size, { name }), 1600);
+  const layerName = store.getLayer(layerId)?.name ?? '';
+  toast(moved ? tn('group.groupedIn', ids.size, { name, layer: layerName }) : tn('group.grouped', ids.size, { name }), moved ? 2400 : 1600);
+}
+
+/** Layer holding most of `items` (tie: the active layer when tied, else the topmost tied one). */
+function majorityLayer(items: Item[]): string {
+  const count = new Map<string, number>();
+  for (const i of items) count.set(i.layerId, (count.get(i.layerId) ?? 0) + 1);
+  const max = Math.max(...count.values());
+  const tied = store.doc.layers.map(l => l.id).filter(id => count.get(id) === max);
+  if (tied.includes(store.doc.activeLayerId)) return store.doc.activeLayerId;
+  return tied[0] ?? items[0].layerId;
 }
 
 /** ⇧⌘G: dissolve every group touched by the selection (its items stay selected). */
@@ -307,3 +348,79 @@ export function toggleSetting(k: 'measureItems' | 'measureGlobal' | 'showGrid' |
 }
 
 export function zoomToFit() { ui.viewport.zoomToFit(true); }
+/** F: frame the selection (everything when nothing is selected). */
+export function frameSelection() {
+  const ids = store.selectedItems().map(i => i.id);
+  ui.viewport.zoomToFit(true, ids.length ? ids : undefined);
+}
+
+// ── layers ──
+/**
+ * Move the selection (whole groups, or members of the entered group, which leave it) to a layer.
+ * Moving out of a locked layer is allowed (layer management, as before); into one is refused. One undo step.
+ */
+export function moveSelectionToLayer(layerId: string): boolean {
+  const target = store.getLayer(layerId);
+  const sel = store.selectedItems();
+  if (!target || !sel.length) return false;
+  if (target.locked) { toast(t('clip.targetLocked', { name: target.name })); return false; }
+  const ids = sel.filter(i => i.layerId !== layerId).map(i => i.id);
+  if (!ids.length) return false;
+  store.update(d => {
+    moveItemsInDoc(d, ids, layerId, null);
+    if (!target.visible) { const l = d.layers.find(x => x.id === layerId); if (l) l.visible = true; }
+  });
+  toast(tn('layers.moved', ids.length, { name: target.name }));
+  return true;
+}
+
+/** Create a layer (active) and move the selection into it — one undo step. */
+export function moveSelectionToNewLayer() {
+  const sel = store.selectedItems();
+  if (!sel.length) return;
+  const layer: Layer = { id: uid('layer'), name: t('layer.default', { n: store.doc.layers.length + 1 }), visible: true, locked: false };
+  store.update(d => {
+    d.layers.push(layer);
+    d.activeLayerId = layer.id;
+    moveItemsInDoc(d, sel.map(i => i.id), layer.id, null);
+  });
+  toast(tn('layers.moved', sel.length, { name: layer.name }));
+}
+
+export function addLayer(): string {
+  const n = store.doc.layers.length + 1;
+  const layer: Layer = { id: uid('layer'), name: t('layer.default', { n }), visible: true, locked: false };
+  store.update(d => { d.layers.push(layer); d.activeLayerId = layer.id; });
+  return layer.id;
+}
+
+/** Delete a layer; its items go to another layer (the first remaining one). */
+export function deleteLayer(id: string) {
+  if (store.doc.layers.length <= 1) return;
+  const target = store.doc.layers.find(l => l.id !== id)!;
+  const n = store.items.filter(i => i.layerId === id).length;
+  store.update(d => {
+    d.layers = d.layers.filter(l => l.id !== id);
+    for (const it of d.items) if (it.layerId === id) it.layerId = target.id;
+    if (d.activeLayerId === id) d.activeLayerId = target.id;
+  });
+  if (n) toast(tn('layers.moved', n, { name: target.name }));
+}
+
+export function patchLayer(id: string, patch: Partial<Layer>) {
+  store.update(d => { const l = d.layers.find(x => x.id === id); if (l) Object.assign(l, patch); });
+}
+
+export function setActiveLayer(id: string) {
+  if (store.doc.activeLayerId !== id && store.getLayer(id)) store.update(d => { d.activeLayerId = id; });
+}
+
+// ── collisions ──
+/** Collisions switch of the editable selected objects (furniture always collides). One undo step. */
+export function setCollisions(on: boolean) {
+  const ids = new Set(editableSelection().filter(i => i.kind === 'block' && (i.collide !== false) !== on).map(i => i.id));
+  if (!ids.size) return;
+  store.update(d => {
+    for (const x of d.items) if (ids.has(x.id) && x.kind === 'block') { if (on) delete x.collide; else x.collide = false; }
+  });
+}

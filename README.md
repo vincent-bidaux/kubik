@@ -9,6 +9,7 @@ Concepteur de meubles à base d'étagères IKEA **KALLAX**, rendu « plan d'arch
 - Aimantation à la grille (1 / 5 / 10 / 35 cm) et aux faces des autres meubles, empilement X / Y / Z
 - Blocs libres (L × P × H en cm) pour simuler radiateur, plinthe, allège…
 - Objets en 3 groupes : Blocs (brique, poutres ronde / carrée), Maison (mur texturé, fenêtre, porte à poignée, plinthe, radiateur), Objets (lit 90 / 140 / 160 / 180, lampe 28 / 50 cm, plante 35 / 50 / 75 cm)
+- Canapés IKEA : VIMLE 2 / 3 places / 3 places avec méridienne (à gauche ou à droite), KIVIK 2 / 3 places, GLOSTAD 2 places — dimensions IKEA, coloris des housses, prix et lien produit dans la liste de courses
 - Fenêtres et portes percent automatiquement les murs
 - Objet Humain pour juger l’échelle : adulte 1,80 m (yeux 1,68 m) ou enfant 1,40 m (yeux 1,30 m), mannequin lisse en contours vectoriels, 4 couleurs, sans collisions par défaut
 - Visite à la première personne (bouton « Visite » ou V) : vue plein écran à hauteur d’yeux adulte / enfant, souris (pointeur verrouillé), ZQSD / WASD / flèches, ⇧ courir, Espace sauter, C s’accroupir
@@ -17,6 +18,10 @@ Concepteur de meubles à base d'étagères IKEA **KALLAX**, rendu « plan d'arch
 - Navigation : glisser = orbiter, Ctrl + glisser (ou clic droit / molette + glisser) = panoramique (déplacer la vue), molette / pincer = zoom vers le curseur
 - Sélection rectangulaire : ⇧ + glisser (objets englobés ou touchés, groupes entiers, calques verrouillés ignorés) ; ⇧⌘ (Mac) / ⇧Alt + glisser pour ajouter ; Échap annule
 - ⌥ + glisser pour dupliquer, ⌥ + flèches pour un déplacement fin (0,5 cm)
+- Copier / couper / coller : ⌘C / ⌘X / ⌘V (⇧⌘V sur place) ; groupes, habillages et finitions conservés, presse-papiers partagé entre projets et onglets ; collage dans le calque actif, sur place si la place est libre, sinon juste à côté
+- Clic droit (⌃ + clic sur Mac) : menu contextuel sur un objet, le vide ou une ligne du panneau Calques (coller ici, grouper, changer de calque, rotation, collisions, cadrer…) ; clic droit + glisser reste un panoramique
+- Panneau Calques : glisser-déposer d’objets, de groupes ou de la sélection vers un autre calque ou entre deux lignes, réordonner les calques ; un groupe tient dans un seul calque
+- F cadre la sélection (tout, sans sélection)
 - Feuille des raccourcis clavier et souris (touche ?) : touches adaptées à macOS ou Windows / Linux, gestes souris
 - Rotation libre autour de Z : pas de 45° (touche R ; ⇧R pour −45°, boutons de l'inspecteur), angle saisi au clavier (décimales), poignée de rotation sur le sol (cadenas : pas de 45° / rotation libre aimantée aux 45° et aux angles des autres objets), pipette pour copier l'angle d'un objet. Bascule X / Y par pas de 90° (touches X, Y)
 - Objets tournés : aimantation entre objets de même angle (modulo 90°, ex. un Kallax à 34° contre un mur à 34°), collisions sur boîtes orientées, cotes le long des faces, ouvertures dans les murs tournés

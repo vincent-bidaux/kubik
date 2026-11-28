@@ -1,0 +1,79 @@
+/* ── layers panel: drag & drop (ui/sidebar-layers.ts) ── */
+.layers-wrap { position: relative; }
+.layers-list { user-select: none; -webkit-user-select: none; }
+
+/* consecutive selected rows read as one block (Finder-like) */
+.item-row.selected:has(+ .item-row.selected) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: 0 1px 0 var(--accent); }
+.item-row.selected + .item-row.selected { border-top-left-radius: 0; border-top-right-radius: 0; }
+.item-row.selected + .item-row.selected { box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .16); }
+.item-row.selected:has(+ .item-row.selected) + .item-row.selected { box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .16), 0 1px 0 var(--accent); }
+.item-row.selected + .item-row.selected:not(:has(+ .item-row.selected)) { box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .16); }
+
+/* rows being dragged */
+.layers-list.dnd-active .layer-row:hover, .layers-list.dnd-active .item-row:hover { background: transparent; }
+.layers-list.dnd-active .item-row.selected:hover { background: var(--accent); }
+.layer-row.drag-src, .item-row.drag-src { opacity: .38; }
+
+/* insertion line: 2 px accent bar with a ring at its start (Finder / Xcode style) */
+.drop-line {
+  position: absolute; z-index: 3; top: 0; right: 4px; height: 2px;
+  border-radius: 1px; background: var(--accent);
+  pointer-events: none;
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .15);
+  transition: transform 70ms ease-out, left 70ms ease-out;
+}
+.drop-line::before {
+  content: ""; position: absolute; left: -6px; top: -3px;
+  width: 6px; height: 6px; border-radius: 50%;
+  border: 2px solid var(--accent); background: var(--sidebar-bg);
+}
+
+/* layer header receiving the drop */
+.layer-row.drop-hot { background: var(--accent-soft) !important; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.layer-row.drop-hot .layer-icon { color: var(--accent-text); }
+.layer-row.drop-refused { background: var(--destructive-soft) !important; box-shadow: inset 0 0 0 1.5px var(--destructive); }
+.layer-row.drop-refused .layer-icon, .layer-row.drop-refused .row-toggle.on { color: var(--destructive); }
+.layer-row.shake { animation: layer-shake 380ms cubic-bezier(.36, .07, .19, .97); }
+@keyframes layer-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+/* floating ghost row */
+.layers-ghost {
+  position: fixed; left: 0; top: 0; z-index: 500;
+  pointer-events: none;
+  border-radius: 8px;
+  background: var(--popover-bg);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--shadow-float), 0 0 0 .5px var(--sep-strong);
+  opacity: .94;
+  will-change: transform;
+}
+.layers-ghost > .layer-row, .layers-ghost > .item-row {
+  padding-left: 6px; background: transparent !important; color: var(--text) !important; box-shadow: none !important;
+}
+.layers-ghost .item-glyph, .layers-ghost .item-dims { color: var(--text-2) !important; }
+.layers-ghost .in-group::before { display: none; }
+.layers-ghost .disclosure { display: none; }
+.ghost-badge {
+  position: absolute; left: -8px; top: -8px;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--destructive); color: #fff;
+  font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+
+body.layers-dragging, body.layers-dragging * { cursor: grabbing !important; }
+body.layers-dragging.drop-forbidden, body.layers-dragging.drop-forbidden * { cursor: not-allowed !important; }
+
+/* dropped rows: brief highlight */
+.item-row.just-dropped:not(.selected) { animation: row-dropped 700ms ease-out; }
+@keyframes row-dropped { from { background: var(--accent-soft); } to { background: transparent; } }
+
+.hint.layers-dnd-hint { margin-top: 2px; }

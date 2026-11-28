@@ -82,8 +82,8 @@ export interface ViewportAPI {
   /** Look along `dir` (from camera towards target), used by the ViewCube faces/edges/corners. */
   setViewDirection(dir: Vec3, animate?: boolean): void;
   setProjection(p: Projection): void;
-  /** Frame all visible items (or the origin area when empty). */
-  zoomToFit(animate?: boolean): void;
+  /** Frame all visible items (or the origin area when empty) — or only the items `ids`. */
+  zoomToFit(animate?: boolean, ids?: string[]): void;
   /** Current camera viewing direction (unit, camera → target), world. */
   getViewDirection(): Vec3;
   /** Camera quaternion, for widgets that mirror the orientation (ViewCube). */

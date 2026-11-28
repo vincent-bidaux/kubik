@@ -324,7 +324,8 @@ function materialsFor(it: EketItem | BlockItem, doc: DesignDoc, mats: GameMateri
       const l = (c.r + c.g + c.b) / 3;
       return l < 0.12 ? 'gloss' as const : 'plain' as const;
     };
-    const main: TriMat = { mat: mats.get(shape === 'chair' ? 'fabric' : kind(oc.hex), oc.hex), snd: shape === 'chair' ? 'soft' : 'wood' };
+    const soft = shape === 'chair' || shape === 'sofa';
+    const main: TriMat = { mat: mats.get(soft ? 'fabric' : kind(oc.hex), oc.hex), snd: soft ? 'soft' : 'wood' };
     const sec: TriMat = oc.hex2 ? { mat: mats.get(shape === 'tv' ? 'gloss' : 'metal', oc.hex2), snd: 'metal' } : main;
     if (shape === 'tv') return (g) => (g === 1 ? { mat: mats.get('gloss', oc.hex2 ?? '#141821'), snd: 'metal' } : { mat: mats.get('plain', oc.hex), snd: 'metal' });
     return (g) => (g === 1 ? sec : main);

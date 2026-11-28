@@ -1,0 +1,62 @@
+/* ── context menu (ui/context-menu.ts) — macOS-style glass menu ── */
+.ctx-menu {
+  position: fixed; z-index: 400; left: 0; top: 0;
+  min-width: 212px; max-width: 320px;
+  padding: 5px;
+  display: flex; flex-direction: column;
+  overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 10px;
+  background: var(--popover-bg);
+  -webkit-backdrop-filter: blur(40px) saturate(190%);
+  backdrop-filter: blur(40px) saturate(190%);
+  box-shadow: var(--shadow-pop);
+  border: .5px solid var(--shadow-pop-border);
+  font: 400 13px/1 var(--font);
+  letter-spacing: -.003em;
+  color: var(--text);
+  user-select: none; -webkit-user-select: none;
+  opacity: 0;
+  transform: scale(.985);
+  transition: opacity 110ms ease, transform 160ms var(--ease);
+}
+.ctx-menu.open { opacity: 1; transform: none; }
+.ctx-menu.closing { opacity: 0; transform: none; transition: opacity 120ms ease; pointer-events: none; }
+.ctx-menu:focus, .ctx-menu:focus-visible { box-shadow: var(--shadow-pop); }
+
+.ctx-item {
+  display: flex; align-items: center; gap: 0;
+  height: 24px; min-height: 24px; padding: 0 10px 0 2px;
+  border: 0; border-radius: 5px;
+  background: transparent; color: inherit;
+  text-align: left; white-space: nowrap;
+  font: inherit;
+}
+.ctx-item:focus-visible { box-shadow: none; }
+.ctx-check { flex: none; width: 20px; display: grid; place-items: center; color: var(--text); }
+.ctx-label { flex: 1; overflow: hidden; text-overflow: ellipsis; padding-right: 22px; }
+.ctx-kbd {
+  flex: none; padding: 0; background: none; box-shadow: none;
+  font: 400 12.5px/1 var(--font); letter-spacing: .02em;
+  color: var(--text-3);
+}
+.ctx-sub { flex: none; color: var(--text-2); margin-right: -3px; }
+.ctx-sep { flex: none; height: 1px; margin: 5px 10px; background: var(--sep-strong); }
+
+.ctx-item:focus, .ctx-item.sub-open {
+  background: var(--accent); color: var(--text-on-accent);
+}
+.ctx-item:focus .ctx-kbd, .ctx-item.sub-open .ctx-kbd,
+.ctx-item:focus .ctx-sub, .ctx-item.sub-open .ctx-sub,
+.ctx-item:focus .ctx-check, .ctx-item.sub-open .ctx-check { color: rgba(255, 255, 255, .9); }
+.ctx-item.destructive { color: var(--destructive); }
+.ctx-item.destructive:focus { background: var(--destructive); color: #fff; }
+
+.ctx-item.disabled { color: var(--text-3); }
+.ctx-item.disabled .ctx-kbd, .ctx-item.disabled .ctx-sub, .ctx-item.disabled .ctx-check { color: var(--text-3); opacity: .7; }
+.ctx-item.disabled:focus { background: transparent; color: var(--text-3); }
+
+/* confirmation blink before the menu closes */
+.ctx-item.blink { animation: ctx-blink 90ms steps(1, end); }
+@keyframes ctx-blink { 0% { background: transparent; color: var(--text); } 50% { background: var(--accent); color: var(--text-on-accent); } }
+
+:root.theme-paper .ctx-menu { background: rgba(246, 246, 248, .78); }

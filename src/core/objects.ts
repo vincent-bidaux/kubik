@@ -42,6 +42,12 @@ export interface ObjectVariant {
    */
   hang?: number;
   hangDepth?: number;
+  /** Regular IKEA France price (€) of this product (priced in the shopping list). */
+  price?: number;
+  /** The price is an estimate (not confirmed on ikea.com/fr): flagged in the shopping list. */
+  priceApprox?: boolean;
+  /** Sofa with a chaise longue: right side by default, `item.mirror` = on the left. */
+  chaise?: boolean;
 }
 
 export interface ObjectDef {
@@ -143,7 +149,8 @@ import { CHAIR_DEF } from './objects-chairs';
 import { DESK_DEF } from './objects-desks';
 import { TV_DEF, TABLE_DEF, FRAME_DEF } from './objects-params';
 import { HUMAN_DEF } from './objects-human';
-OBJECT_DEFS.push(DESK_DEF, TABLE_DEF, CHAIR_DEF, TV_DEF, FRAME_DEF, HUMAN_DEF);
+import { SOFA_DEF } from './objects-sofas';
+OBJECT_DEFS.push(DESK_DEF, TABLE_DEF, CHAIR_DEF, SOFA_DEF, TV_DEF, FRAME_DEF, HUMAN_DEF);
 
 export const OBJECT_BY_SHAPE = Object.fromEntries(OBJECT_DEFS.map(d => [d.shape, d])) as Record<BlockShape, ObjectDef>;
 export const OBJECT_GROUPS: { id: ObjectGroup; labelKey: string }[] = [

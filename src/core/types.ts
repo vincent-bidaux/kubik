@@ -69,7 +69,7 @@ export interface BlockItem extends ItemBase {
   axis?: 'x' | 'z';
   /** Preset variant for objects with options (bed size, lamp / plant height). See core/objects.ts. */
   variant?: string;
-  /** Door: handle on the left instead of the right (as seen from the front). */
+  /** Door: handle on the left instead of the right (as seen from the front). Sofa: chaise longue on the left. */
   mirror?: boolean;
   /** Colour option id for objects that have colours (e.g. IKEA chair colours). See ObjectVariant.colors. */
   color?: string;
@@ -111,12 +111,12 @@ export interface EketItem extends ItemBase {
 /**
  * Block shapes. Blocks: 'box' (brique), 'cylinder' (round beam), 'square' (square beam).
  * House: 'wall', 'window', 'door', 'skirting', 'radiator'. Objects: 'bed', 'lamp', 'plant',
- * 'desk', 'chair', 'human' (standing figure) and the parametric 'tv', 'table', 'frame'.
+ * 'desk', 'chair', 'sofa', 'human' (standing figure) and the parametric 'tv', 'table', 'frame'.
  */
 export type BlockShape =
   | 'box' | 'cylinder' | 'square'
   | 'wall' | 'window' | 'door' | 'skirting' | 'radiator'
-  | 'bed' | 'lamp' | 'plant' | 'desk' | 'chair'
+  | 'bed' | 'lamp' | 'plant' | 'desk' | 'chair' | 'sofa'
   | 'tv' | 'table' | 'frame'
   | 'human';
 

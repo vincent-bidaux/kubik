@@ -254,7 +254,9 @@ class Store {
       if (!raw) return null;
       const d = JSON.parse(raw) as DesignDoc;
       if (d?.version !== 1 || !Array.isArray(d.items) || !Array.isArray(d.layers) || !d.layers.length) return null;
-      return rescueStrays(sanitizeAngles(d));
+      const out = rescueStrays(sanitizeAngles(d));
+      normalizeGroups(out); // groups are single-layer + contiguous (older documents)
+      return out;
     } catch { return null; }
   }
   private loadSettings(): Partial<Settings> {

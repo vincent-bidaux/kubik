@@ -10,6 +10,7 @@ import { ui } from './interaction/context';
 import { installSelectMove } from './interaction/select-move';
 import { installMarquee } from './interaction/marquee';
 import { installKeyboard } from './interaction/keyboard';
+import { installCanvasContextMenu } from './ui/context-menus';
 import { h } from './ui/dom';
 import { installTooltips } from './ui/controls';
 import { installPopoverDismiss } from './ui/popover';
@@ -105,6 +106,7 @@ function boot() {
   installRotateTool(viewport); // idem (angle eyedropper)
   installMarquee(viewport);    // idem: Shift presses (marquee) never reach select/move or the camera
   installSelectMove(viewport);
+  installCanvasContextMenu(viewport);
   installKeyboard({ openShortcuts: () => sheet.open(), isModalOpen: () => sheet.isOpen() || !!document.querySelector('dialog[open]') });
 
   store.on(ev => { if (ev === 'settings') applyTheme(); });

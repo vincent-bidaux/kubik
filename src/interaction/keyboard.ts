@@ -3,6 +3,8 @@ import { store } from '../core/store';
 import { isTyping, toast } from '../ui/dom';
 import { t } from '../core/i18n';
 import * as cmd from './commands';
+import * as clip from './clipboard';
+import { closeContextMenu, contextMenuOpen } from '../ui/context-menu';
 import { ui } from './context';
 import { cancelActiveDrag } from './drag-drop';
 import { cancelActiveMove } from './select-move';
@@ -18,9 +20,19 @@ export interface KeyboardHooks {
   isModalOpen(): boolean;
 }
 
+/** Last element pressed: a text selection made there (inspector, sheets…) keeps the native ⌘C. */
+let lastDown: Element | null = null;
+function textSelected(): boolean {
+  const s = window.getSelection();
+  if (!s || s.isCollapsed || !s.toString().trim()) return false;
+  return !!lastDown && !lastDown.closest('#viewport, .layers-list, .ctx-menu');
+}
+
 export function installKeyboard(hooks: KeyboardHooks) {
+  document.addEventListener('pointerdown', (e) => { lastDown = e.target instanceof Element ? e.target : null; }, true);
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || hooks.isModalOpen()) return;
+    if (contextMenuOpen()) { if (e.key === 'Escape') { e.preventDefault(); closeContextMenu(); } return; }
     if (isTyping(e.target)) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key;
@@ -37,6 +49,10 @@ export function installKeyboard(hooks: KeyboardHooks) {
       if (kl === 'd') { handled(); cmd.duplicate('x'); return; }
       if (kl === 'g') { handled(); if (e.shiftKey) cmd.ungroupSelection(); else cmd.groupSelection(); return; }
       if (kl === 'a') { handled(); cmd.selectAll(); return; }
+      if (e.altKey) return;
+      if (kl === 'c') { if (textSelected()) return; handled(); clip.copySelection(); return; }
+      if (kl === 'x') { handled(); clip.cutSelection(); return; }
+      if (kl === 'v') { handled(); clip.paste({ mode: e.shiftKey ? 'inPlace' : 'auto' }); return; }
       return;
     }
     if (e.altKey && !k.startsWith('Arrow') && !k.startsWith('Page')) return;
@@ -81,7 +97,7 @@ export function installKeyboard(hooks: KeyboardHooks) {
       case 'y': case 'Y': handled(); cmd.rotateSelection(e.shiftKey ? -90 : 90, 'y'); return;
       case '1': handled(); cmd.setView('iso'); return;
       case '2': handled(); cmd.setView('cavalier'); return;
-      case 'f': handled(); cmd.zoomToFit(); return;
+      case 'f': handled(); cmd.frameSelection(); return;
       case 'p': handled(); cmd.toggleProjection(); return;
       case 'v': handled(); toggleWalk(); return;
       case 'm':

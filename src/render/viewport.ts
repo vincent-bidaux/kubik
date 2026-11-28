@@ -500,11 +500,14 @@ export class Viewport implements ViewportAPI {
     else this.reconcileProjection();
   }
 
-  zoomToFit(animate = true): void {
+  zoomToFit(animate = true, ids?: string[]): void {
     const q = this.poseAnim ? this.poseAnim.toQ.clone() : this.camera.quaternion.clone();
     const shearTo = this.shearAnim ? this.shearAnim.to : this.shear;
     const kind: CamKind = this.camera === this.persp ? 'persp' : (shearTo > 0 ? 'ortho' : this.settingsKind());
-    const fit = this.computeFit(q, this.shearVector(shearTo, this.cavTargetA(), this.cavTargetR()), kind);
+    const set = ids?.length ? new Set(ids) : null;
+    const sub = set ? unionBox(store.items.filter(i => set.has(i.id))) : null;
+    const box = sub ? new THREE.Box3(new THREE.Vector3(sub.min.x, sub.min.y, sub.min.z), new THREE.Vector3(sub.max.x, sub.max.y, sub.max.z)) : undefined;
+    const fit = this.computeFit(q, this.shearVector(shearTo, this.cavTargetA(), this.cavTargetR()), kind, box ? { box } : {});
     if (!animate) {
       this.poseAnim = null;
       this.applyPose(q, fit.target, fit.H);

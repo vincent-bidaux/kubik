@@ -24,6 +24,7 @@ import { itemOBB, obbFootprintOverlap, obbOverlap } from '../core/obb';
 import { groupName, soleGroup, selectionHasGroups } from '../core/groups';
 import { addSelectionToComponents } from './components';
 import { SHIFT } from './dom';
+import { layerPicker } from './layer-picker';
 
 interface Panel { el: HTMLElement; update(): void }
 
@@ -75,6 +76,8 @@ function priceCard(ks: Item[], label: string): HTMLElement {
   if (ins.length) parts.push(tn('insp.inserts', cnt(ins), { price: fmtEur(tot(ins)) }));
   if (ek.length && (fr.length || ek.length > 1 || cnt(ek) > 1 || elg.length)) parts.push(tn('insp.eket', cnt(ek), { price: fmtEur(tot(ek)) }));
   if (elg.length) parts.push(tn('insp.eketLegsPart', cnt(elg), { price: fmtEur(tot(elg)) }));
+  const obj = sum('object');
+  if (obj.length && (fr.length || ek.length || cnt(obj) > 1)) parts.push(tn('insp.objectsPart', cnt(obj), { price: fmtEur(tot(obj)) }));
   // insert notes don't name the fitting: prefix it ("Bloc 2 tiroirs : pas en noyer — brun noir")
   const notes = [...new Set(b.lines.filter(l => l.note).map(l => l.kind === 'insert'
     ? t('insp.insertNote', { label: l.label.replace(/^KALLAX /, '').replace(/^./, c => c.toUpperCase()), note: l.note!.replace(/^./, c => c.toLowerCase()) })
@@ -220,6 +223,8 @@ function itemPanel(id: string): Panel {
   let fw: NumberField | null = null, fd: NumberField | null = null, fh: NumberField | null = null;
   let sizeGroup: HTMLElement;
   let handleSeg: ReturnType<typeof segmented<'r' | 'l'>> | null = null;
+  let chaiseSeg: ReturnType<typeof segmented<'r' | 'l'>> | null = null;
+  let chaiseRow: HTMLElement | null = null;
   let variantPick: VariantPicker | null = null;
   let colorP: ColorPicker | null = null;
   let paramEd: ParamEditor | null = null;
@@ -353,10 +358,24 @@ function itemPanel(id: string): Panel {
       x.size = { ...v.size };
       if (v.colors?.length) { if (!v.colors.some(c => c.id === x.color)) x.color = v.colors[0].id; }
       else delete x.color;
+      if (!v.chaise) delete x.mirror;
       if (wasAuto) x.name = autoName(x.shape, v.id);
     });
     variantPick = variantPicker({ shape, value: it0.variant, onPick: setVariant, cls: 'insp-variants' });
-    sizeGroup = group(t('insp.variant'), variantPick.el, variantNoteEl, linkHost);
+    // sofas with a chaise longue: side seen from the front
+    if (OBJECT_BY_SHAPE[shape].variants!.some(v => v.chaise)) {
+      chaiseSeg = segmented<'r' | 'l'>({
+        ariaLabel: t('obj.sofa.chaiseAria'), size: 'sm', value: it0.mirror ? 'l' : 'r', cls: 'handle-seg chaise-seg',
+        options: [{ value: 'l', label: t('obj.sofa.chaiseLeft') }, { value: 'r', label: t('obj.sofa.chaiseRight') }],
+        onChange: m => store.update(d => {
+          const x = d.items.find(i => i.id === id);
+          if (!x || x.kind !== 'block' || !x.shape || !variantOf(x.shape, x.variant)?.chaise || !!x.mirror === (m === 'l')) return;
+          if (m === 'l') x.mirror = true; else delete x.mirror;
+        }),
+      });
+      chaiseRow = h('div', { class: 'obj-row insp-row chaise-row' }, h('span', { class: 'obj-row-label' }, t('obj.sofa.chaise')), chaiseSeg.el);
+    }
+    sizeGroup = group(t('insp.variant'), variantPick.el, chaiseRow, variantNoteEl, linkHost);
     if (OBJECT_BY_SHAPE[shape].variants!.some(v => v.colors?.length)) {
       colorP = colorPicker({
         cls: 'insp-group',
@@ -413,9 +432,8 @@ function itemPanel(id: string): Panel {
     },
   }) : null;
 
-  const layerSel = h('select', { class: 'popup', 'aria-label': t('common.layer') });
-  layerSel.addEventListener('change', () => store.patchItem(id, { layerId: layerSel.value }));
-  const layerWrap = h('div', { class: 'popup-wrap' }, layerSel, icon('chevronDown', 12, 'popup-chev'));
+  const layerP = layerPicker();
+  const layerWrap = layerP.el;
 
   const dupBtns = dupRow();
   const delBtn = button({ icon: 'trash', label: t('common.delete'), kbd: '⌫', cls: 'btn-destructive wide', onClick: () => { if (!store.selection.includes(id)) store.select([id]); cmd.deleteSelection(); } });
@@ -449,6 +467,7 @@ function itemPanel(id: string): Panel {
   if (colsSt) editables.push(colsSt, rowsSt!);
   for (const f of [fw, fd, fh]) if (f) editables.push(f);
   if (handleSeg) editables.push(handleSeg);
+  if (chaiseSeg) editables.push(chaiseSeg);
   if (variantPick) editables.push(variantPick);
 
   const update = () => {
@@ -544,6 +563,9 @@ function itemPanel(id: string): Panel {
       const sameRoot = grp && grp.toLocaleLowerCase().startsWith(type.toLocaleLowerCase().slice(0, 4));
       typeLabel.textContent = [type, sameRoot ? '' : grp, variantLabel(it.shape, it.variant)].filter(Boolean).join(' · ');
       variantPick.set(v?.id);
+      if (chaiseRow) { chaiseRow.hidden = !v?.chaise; chaiseSeg!.set(it.mirror ? 'l' : 'r'); }
+      // IKEA price (sofas…)
+      priceHost.replaceChildren(...(v?.price != null ? [priceCard([it], t('insp.price'))] : []));
       const note = variantNote(v);
       variantNoteEl.textContent = note;
       variantNoteEl.hidden = !note;
@@ -571,19 +593,12 @@ function itemPanel(id: string): Panel {
       r.val.textContent = `${deg}°`;
       r.val.setAttribute('aria-label', t('insp.rotAria', { axis: r.ax.toUpperCase(), deg }));
     }
-    // layer picker
-    const opts = store.doc.layers.map(l => `${l.id}|${l.name}`).join(';');
-    if (layerSel.dataset.opts !== opts) {
-      layerSel.replaceChildren(...store.doc.layers.map(l => h('option', { value: l.id }, l.name)));
-      layerSel.dataset.opts = opts;
-    }
-    layerSel.value = it.layerId;
+    layerP.update([it]);
     // locked state
     lockBanner.hidden = !locked;
     for (const e of editables) e.setDisabled(locked);
     for (const r of rotRows) r.m.disabled = r.p.disabled = locked;
     delBtn.disabled = locked;
-    layerSel.disabled = false;
     // collisions switch (objects) + overlap warning: items with collisions off neither warn nor are warned about
     if (collideSw && it.kind === 'block') {
       collideSw.set(it.collide !== false);
@@ -693,6 +708,7 @@ function multiPanel(gid: string | null): Panel {
   const sub = h('div', { class: 'hero-sub' });
   const groupNameField = gid ? textField({ value: groupName(store.doc, gid), ariaLabel: t('group.nameAria'), cls: 'hero-name', onCommit: v => cmd.renameGroup(gid, v) }) : null;
   const grpRow = groupRow();
+  const multiLayerP = layerPicker();
   const compBtn = componentButton();
   const dimsHost = h('div');
   const alignRow = h('div', { class: 'dup-row' },
@@ -724,13 +740,7 @@ function multiPanel(gid: string | null): Panel {
   // Collisions of the selected objects (furniture always collides); mixed state allowed
   const collideSw = switchRow({
     label: t('insp.collisions'), hint: t('insp.collisionsHintMulti'), icon: 'collide', value: true,
-    onChange: v => {
-      const ids = new Set(editable().filter(isBlock).filter(b => (b.collide !== false) !== v).map(b => b.id));
-      if (!ids.size) return;
-      store.update(d => {
-        for (const x of d.items) if (ids.has(x.id) && x.kind === 'block') { if (v) delete x.collide; else x.collide = false; }
-      });
-    },
+    onChange: v => cmd.setCollisions(v),
   });
   const collideHint = collideSw.el.querySelector('small');
   const collideGroup = h('div', { class: 'insp-group collide-group' }, collideSw.el);
@@ -747,6 +757,7 @@ function multiPanel(gid: string | null): Panel {
     finishP.el,
     eketP.el,
     collideGroup,
+    group(t('common.layer'), multiLayerP.el),
     group(t('insp.align'), alignRow),
     group(t('insp.dupGroup'), dupRow()),
     h('div', { class: 'insp-group' }, delBtn),
@@ -766,6 +777,7 @@ function multiPanel(gid: string | null): Panel {
       sub.title = parts.join(' · ');
     } else sub.textContent = parts.join(' · ');
     grpRow.update(gid, selectionHasGroups(store.selection, store.items), sel.length);
+    multiLayerP.update(sel);
     if (rotZ) {
       const ref = cmd.rotationRef(sel);
       if (ref) rotZ.update(ref.rotation, sel.every(i => store.isLocked(i)));
@@ -773,9 +785,10 @@ function multiPanel(gid: string | null): Panel {
     delBtn.querySelector('.btn-label')!.textContent = gid ? t('group.delete') : t('insp.deleteSel');
     const u = unionBox(sel);
     if (u) dimsHost.replaceChildren(dimsBlock(u.max.x - u.min.x, u.max.y - u.min.y, u.max.z - u.min.z));
-    // price of the selected furniture (KALLAX + EKET)
-    const furn = [...ks, ...es];
-    const label = es.length && ks.length ? t('insp.nFurniture', { n: furn.length })
+    // price of the selected furniture (KALLAX + EKET + priced objects: sofas…)
+    const po = bs.filter(b => !!b.shape && variantOf(b.shape, b.variant)?.price != null);
+    const furn = [...ks, ...es, ...po];
+    const label = (es.length && ks.length) || po.length ? t('insp.nFurniture', { n: furn.length })
       : es.length ? (es.length > 1 ? t('insp.nEket', { n: es.length }) : 'EKET')
       : ks.length > 1 ? t('insp.nKallax', { n: ks.length }) : 'Kallax';
     priceHost.replaceChildren(...(furn.length ? [priceCard(furn, gid ? t('group.subtotal') : label)] : []));

@@ -9,17 +9,18 @@
 //
 // Every entry below is wired in the code — keyboard.ts, main.ts (⌘S / ⌘O),
 // select-move.ts, marquee.ts, viewport.ts (OrbitControls), rotate-tool.ts,
+// clipboard.ts, ui/context-menus.ts, ui/sidebar-layers.ts (drag & drop),
 // walk/walk-mode.ts. Keep this list in sync when a shortcut changes.
 // ─────────────────────────────────────────────────────────────
 import { h, isMac, svg } from './dom';
 import { icon } from './icons';
 import { t, type TKey } from '../core/i18n';
 
-type Mouse = 'click' | 'dblclick' | 'clickEmpty' | 'drag' | 'rdrag' | 'mdrag' | 'wheel' | 'pinch' | 'mouse';
+type Mouse = 'click' | 'dblclick' | 'clickEmpty' | 'drag' | 'rdrag' | 'rclick' | 'mdrag' | 'wheel' | 'pinch' | 'mouse';
 type Part = string | { m: Mouse };
 type Combo = Part[];
 interface Row { label: string; note?: string; combos: Combo[] }
-type SectionId = 'nav' | 'select' | 'edit' | 'rotate' | 'project' | 'walk';
+type SectionId = 'nav' | 'select' | 'edit' | 'clip' | 'rotate' | 'project' | 'walk';
 interface Section { id: SectionId; icon: string; title: string; rows: Row[] }
 
 /** Platform modifier caps. */
@@ -41,6 +42,7 @@ const GLYPH: Record<Mouse, string> = {
   dblclick: MOUSE_BODY + BTN_SPLIT + FILL_L,
   clickEmpty: MOUSE_BODY + BTN_SPLIT + FILL_L,
   rdrag: MOUSE_BODY + BTN_SPLIT + FILL_R,
+  rclick: MOUSE_BODY + BTN_SPLIT + FILL_R,
   mdrag: MOUSE_BODY + '<path d="M6.5 11.5h11"/>' + WHEEL,
   wheel: MOUSE_BODY + '<path d="M6.5 11.5h11"/>' + WHEEL,
   mouse: MOUSE_BODY + BTN_SPLIT,
@@ -49,7 +51,7 @@ const GLYPH: Record<Mouse, string> = {
 };
 const MOUSE_LABEL: Record<Mouse, TKey> = {
   click: 'ms.click', dblclick: 'ms.dblclick', clickEmpty: 'ms.clickEmpty', drag: 'ms.drag', rdrag: 'ms.rdrag',
-  mdrag: 'ms.mdrag', wheel: 'ms.wheel', pinch: 'ms.pinch', mouse: 'ms.mouse',
+  rclick: 'ms.rclick', mdrag: 'ms.mdrag', wheel: 'ms.wheel', pinch: 'ms.pinch', mouse: 'ms.mouse',
 };
 const glyph = (m: Mouse) => svg(`<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${GLYPH[m]}</svg>`);
 
@@ -62,7 +64,7 @@ function sections(): Section[] {
       row('sc.orbit', [[M('drag')]], 'sc.orbitNote'),
       row('sc.pan', [[K.ctrl, M('drag')], [M('rdrag')], [M('mdrag')]]),
       row('sc.zoom', [[M('wheel')], [M('pinch')]]),
-      row('sc.fit', [['F']]),
+      row('sc.fitSel', [['F']]),
       row('sc.viewCube', [[M('click')]], 'sc.viewCubeNote'),
       row('sc.iso', [['1']]),
       row('sc.cavalier', [['2']]),
@@ -94,6 +96,14 @@ function sections(): Section[] {
       row('sc.undo', [[K.cmd, 'Z']]),
       row('sc.redo', [isMac ? [K.shift, K.cmd, 'Z'] : [K.cmd, K.shift, 'Z'], [K.cmd, 'Y']]),
       row('sc.cancel', [[esc]]),
+    ] },
+    { id: 'clip', icon: 'layers', title: t('sc.secClip'), rows: [
+      row('sc.copy', [[K.cmd, 'C']]),
+      row('sc.cut', [[K.cmd, 'X']]),
+      row('sc.paste', [[K.cmd, 'V']], 'sc.pasteNote'),
+      row('sc.pasteInPlace', [isMac ? [K.shift, K.cmd, 'V'] : [K.cmd, K.shift, 'V']]),
+      row('sc.ctxMenu', isMac ? [[M('rclick')], [K.ctrl, M('click')]] : [[M('rclick')]], 'sc.ctxMenuNote'),
+      row('sc.layerDrag', [[M('drag')]], 'sc.layerDragNote'),
     ] },
     { id: 'rotate', icon: 'rotateCw', title: t('sc.secRotate'), rows: [
       row('sc.rotCw', [['R']]),
@@ -170,9 +180,9 @@ function renderRow(r: Row): HTMLElement {
  * one column keeps the natural order.
  */
 const LAYOUTS: Record<1 | 2 | 3, SectionId[][]> = {
-  3: [['nav', 'select'], ['edit', 'project'], ['rotate', 'walk']],
-  2: [['nav', 'select', 'rotate'], ['edit', 'project', 'walk']],
-  1: [['nav', 'select', 'edit', 'rotate', 'project', 'walk']],
+  3: [['nav', 'clip', 'project'], ['select', 'edit'], ['rotate', 'walk']],
+  2: [['nav', 'select', 'rotate', 'project'], ['edit', 'clip', 'walk']],
+  1: [['nav', 'select', 'edit', 'clip', 'rotate', 'project', 'walk']],
 };
 /** Minimum comfortable column width (CSS px). */
 const COL_MIN = 300;
