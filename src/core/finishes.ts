@@ -40,11 +40,9 @@ type PriceMap = Partial<Record<FinishId, number>>;
 export const FRAME_PRICES: Record<string, PriceMap> = {
   '1x1': { 'blanc': 19.99, 'brun-noir': 24.99, 'chene-blanchi': 24.99, 'blanc-brillant': 29.99 },
   '1x2': { 'blanc': 24.99, 'brun-noir': 29.99, 'chene-blanchi': 29.99 },
-  '1x3': { 'blanc': 34.99, 'brun-noir': 39.99, 'chene-blanchi': 39.99 },
   '2x2': { 'blanc': 34.99, 'brun-noir': 39.99, 'chene': 39.99, 'noyer': 39.99, 'blanc-brillant': 49.99 },
   '1x4': { 'blanc': 44.99, 'brun-noir': 49.99, 'chene-blanchi': 49.99, 'blanc-brillant': 59.99 },
   '2x4': { 'blanc': 59.99, 'brun-noir': 69.99, 'chene-blanchi': 69.99, 'gris': 69.99, 'noyer': 69.99, 'blanc-brillant': 74.99 },
-  '3x3': { 'blanc': 79.99, 'brun-noir': 89.99, 'chene-blanchi': 89.99 },
   '3x4': { 'blanc': 99.99, 'brun-noir': 109.0, 'chene-blanchi': 109.0 },
   '4x4': { 'blanc': 119.0, 'brun-noir': 129.0, 'chene-blanchi': 129.0, 'blanc-brillant': 149.0 },
   '5x5': { 'blanc': 169.0, 'brun-noir': 179.0, 'chene-blanchi': 179.0 },
@@ -53,7 +51,7 @@ export const FRAME_PRICES: Record<string, PriceMap> = {
 /**
  * Underframe ("piètement"): 76 cm wide for 2-cell-wide frames (+25 €),
  * 146 cm for 4-cell-wide frames (+35 €). Compatible: 2×2, 2×4 standing,
- * 4×2 lying, 4×3 lying (3×4 couché), 4×4. Not 1×N, 3×3, 5×5 (too heavy).
+ * 4×2 lying, 4×3 lying (3×4 couché), 4×4. Not 1×N, 5×5 (too heavy).
  */
 const LEGS_OK = new Set(['2x2', '2x4', '4x2', '4x3', '4x4']);
 export function legsCompatible(cols: number, rows: number): boolean { return LEGS_OK.has(`${cols}x${rows}`); }

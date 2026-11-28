@@ -10,7 +10,7 @@ Langue de l'interface : **français**. Unités : **cm partout**.
    police système `-apple-system, BlinkMacSystemFont, "SF Pro Text"`, segmented controls, switches iOS,
    popovers, coins arrondis 10–12 px, icônes fines type SF Symbols en SVG inline, animations douces).
 2. Vue 3D **isométrique** ou **perspective cavalière** (option pour les deux).
-3. Bibliothèque de types Kallax (1×1, 2×1, 1×3, 2×4, …) → **glisser-déposer** sur la grille.
+3. Bibliothèque de types Kallax (1×1, 2×1, 2×2, 2×4, …) → **glisser-déposer** sur la grille.
    Aimantation aux cellules de la grille **et** aux autres Kallax (faces jointives).
 4. **Dimensions exactes** (voir `src/core/kallax.ts` : pas 35 cm, hors-tout = 35·n + 6,5, profondeur 39,
    case 33,5, montant extérieur 4, séparation 1,5).
