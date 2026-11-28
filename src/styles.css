@@ -587,6 +587,9 @@ kbd {
 .leg-chips { margin-top: 10px; }
 .leg-chip { display: inline-flex; align-items: center; gap: 6px; }
 .leg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(255, 255, 255, .25); }
+/* KALLAX underframe: formats IKEA does not make it for → section shown disabled, with why */
+.kallax-legs-group.unavailable .leg-chips { opacity: .45; }
+.legs-note { margin: 0 2px; }
 
 /* block builder */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

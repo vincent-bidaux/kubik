@@ -18,9 +18,18 @@
 // EU prices / the IKEA France range (flagged `priceApprox`: the shopping list
 // says "prix estimé"). Product pages: ikea.com/fr links found for each model
 // (default cover); `/fr/fr/p/-<article>/` links redirect to the product page.
+//
+// VIMLE armrests ("Accoudoirs"): IKEA sells every VIMLE sofa with narrow
+// (15 cm) or wide armrests ("avec accoudoirs larges"). The wide arm width
+// could not be read on an IKEA page: 22.5 cm is derived from the user's own
+// VIMLE 3 places + méridienne with wide armrests, measured 267 cm wide
+// (252 − 2 × 15 + 2 × 22.5). Widths with wide arms: 210 / 256 / 267 cm.
+// Stored on the item as `opts.arms` ('narrow' | 'wide'); absent = narrow
+// (documents saved before the option). New méridiennes default to wide.
 // ─────────────────────────────────────────────────────────────
 import type { ObjectColor, ObjectDef, ObjectVariant } from './objects';
-import type { Size3 } from './types';
+import type { BlockItem, Size3, SofaArms } from './types';
+import { orientDir, orientSize } from './orient';
 
 const S = (w: number, d: number, h: number): Size3 => ({ w, d, h });
 const C = (id: string, hex: string, hex2: string): ObjectColor => ({ id, labelKey: `obj.sofa.c.${id}`, hex, hex2 });
@@ -65,6 +74,8 @@ export const SOFA_VARIANTS: ObjectVariant[] = [
     size: S(195, 98, 83), colors: VIMLE_COLORS,
     url: `${FR}vimle-canape-2-places-gunnared-beige-s89399893/`,
     price: 749, priceApprox: true, // estimate (FR price not confirmed)
+    // with wide armrests: 210 cm; S69400543 = VIMLE 2-seat sofa with wide armrests, Gunnared beige (EU article)
+    arms: { def: 'narrow', wideUrl: `${FR}-s69400543/`, widePrice: 749, widePriceApprox: true },
   },
   {
     // VIMLE 3 places: 241 × 98 × 83, seat width 211 (3 seat sections of ~70).
@@ -72,6 +83,8 @@ export const SOFA_VARIANTS: ObjectVariant[] = [
     size: S(241, 98, 83), colors: VIMLE_COLORS,
     url: `${FR}vimle-canape-3-places-gunnared-beige-s19399033/`,
     price: 899, priceApprox: true, // estimate (FR price not confirmed)
+    // with wide armrests: 256 cm; S69401335 = VIMLE 3-seat sofa with wide armrests, Gunnared beige (EU article)
+    arms: { def: 'narrow', wideUrl: `${FR}-s69401335/`, widePrice: 899, widePriceApprox: true },
   },
   {
     // VIMLE 3 places avec méridienne: 2-seat section + chaise longue section (seat 81 × 125,
@@ -80,6 +93,8 @@ export const SOFA_VARIANTS: ObjectVariant[] = [
     noteKey: 'obj.sofa.vimle3m.note', size: S(252, 164, 83), colors: VIMLE_COLORS, chaise: true,
     url: `${FR}vimle-canape-3-places-avec-meridienne-gunnared-beige-s99399109/`,
     price: 1049, // ikea.com/fr, Gunnared beige / Kelinge beige
+    // with wide armrests (default for new items): 267 cm, 1 049 € on ikea.com/fr (Gunnared gris moyen page)
+    arms: { def: 'wide', wideUrl: `${FR}vimle-canape-3-places-avec-meridienne-av-accoudoirs-larges-gunnared-gris-moyen-s99401292/`, widePrice: 1049 },
   },
   {
     // KIVIK 2 places: 190 × 95 × 83, seat 140 × 60, seat height 45, wide low arms (~24 cm).
@@ -111,3 +126,52 @@ export const SOFA_DEF: ObjectDef = {
   defaultVariant: 'vimle3',
   variants: SOFA_VARIANTS,
 };
+
+// ── VIMLE armrests ───────────────────────────────────────────────────────
+/** Width of one VIMLE armrest (cm). */
+export const VIMLE_ARM: Record<SofaArms, number> = { narrow: 15, wide: 22.5 };
+
+/** Armrest option of an item / draft: only for variants that offer it (null otherwise); absent = narrow. */
+export function sofaArms(v: ObjectVariant | undefined, opts: { arms?: SofaArms } | undefined): SofaArms | null {
+  if (!v?.arms) return null;
+  return opts?.arms === 'wide' ? 'wide' : 'narrow';
+}
+
+/** Overall size of a variant with these armrests (the variant size is the narrow-arm one). */
+export function sofaSize(v: ObjectVariant, arms: SofaArms | null): Size3 {
+  if (!v.arms || arms !== 'wide') return { ...v.size };
+  return { ...v.size, w: v.size.w + 2 * (VIMLE_ARM.wide - VIMLE_ARM.narrow) };
+}
+
+/** Product page / price of a variant with these armrests. */
+export function sofaProduct(v: ObjectVariant, arms: SofaArms | null): { url?: string; price?: number; approx: boolean } {
+  if (v.arms && arms === 'wide') {
+    return { url: v.arms.wideUrl ?? v.url, price: v.arms.widePrice ?? v.price, approx: v.arms.widePrice != null ? !!v.arms.widePriceApprox : !!v.priceApprox };
+  }
+  return { url: v.url, price: v.price, approx: !!v.priceApprox };
+}
+
+/**
+ * Change the armrests of a VIMLE item in place (draft of a store.update()):
+ * new width, position kept "anchored": the chaise-longue end stays put (the
+ * sofa grows / shrinks on the side away from the chaise, whichever side it is
+ * on), plain sofas keep their centre. Works for any orientation (the item
+ * position is the min corner of its world bounding box).
+ */
+export function applySofaArms(x: BlockItem, v: ObjectVariant, arms: SofaArms): void {
+  if (!v.arms) return;
+  const s0 = { ...x.size };
+  const s1 = { ...s0, w: sofaSize(v, arms).w };
+  x.opts = { ...(x.opts ?? {}), arms };
+  if (Math.abs(s1.w - s0.w) < 1e-9) return;
+  const a0 = orientSize(s0, x), a1 = orientSize(s1, x);
+  const dw = s1.w - s0.w;
+  // shift of the centre along the local X axis: chaise on the right (x = w) → keep the right end
+  const shift = v.chaise ? (x.mirror ? dw / 2 : -dw / 2) : 0;
+  const ex = orientDir(x, { x: 1, y: 0, z: 0 });
+  const p = x.position;
+  const c = { x: p.x + a0.w / 2 + ex.x * shift, y: p.y + a0.d / 2 + ex.y * shift, z: p.z + a0.h / 2 + ex.z * shift };
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  x.size = s1;
+  x.position = { x: r(c.x - a1.w / 2), y: r(c.y - a1.d / 2), z: Math.max(0, r(c.z - a1.h / 2)) };
+}

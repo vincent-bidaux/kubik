@@ -92,7 +92,12 @@ export interface ObjOpts {
   leg?: number;
   /** Table: round top (Ø = width, depth = width). */
   round?: boolean;
+  /** VIMLE sofas: armrest width (core/objects-sofas.ts). Absent = narrow. */
+  arms?: SofaArms;
 }
+
+/** VIMLE armrests: narrow (15 cm) or wide (22.5 cm). */
+export type SofaArms = 'narrow' | 'wide';
 
 /**
  * An EKET cube cabinet (35 × 35 × 35 cm): open, with a door, a glass door or

@@ -4,6 +4,7 @@ import type { BlockItem, BlockShape, Item, ObjOpts } from '../core/types';
 import { t, locale, type TKey, type Translator } from '../core/i18n';
 import { isWallHung, tvInch, wallHungBaseZ } from '../core/objects-params';
 import { fmtCm } from '../core/kallax';
+import { sofaArms } from '../core/objects-sofas';
 
 /** Screen diagonal label: 55″. */
 export const fmtInch = (v: number) => `${fmtCm(v)}\u2033`;
@@ -47,7 +48,8 @@ export function colorLabel(shape: BlockShape | undefined, variant: string | unde
 export function autoName(shape: BlockShape | undefined, variant?: string, tr: Translator = t, opts?: ObjOpts): string {
   if (shape === 'tv') return tr('obj.tv.name', { inch: fmtInch(tvInch({ opts })) });
   const own = shape ? variantOf(shape, variant)?.nameKey : undefined;
-  if (own) return tr(own as TKey);
+  // VIMLE with wide armrests: "VIMLE canapé 3 places avec méridienne avec accoudoirs larges"
+  if (own) return tr(own as TKey) + (shape && sofaArms(variantOf(shape, variant), opts) === 'wide' ? tr('obj.sofa.wideArmsSuffix') : '');
   const type = objLabel(shape, tr);
   const v = variantLabel(shape, variant, tr);
   if (!v) return type;

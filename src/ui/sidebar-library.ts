@@ -3,7 +3,8 @@ import { CATALOG, IKEA_LINKS, INSERTS, KALLAX, fmtCm, kallaxOuter, cylinderSize,
 import type { InsertType } from '../core/types';
 import type { InsertTool } from '../interaction/context';
 import { store, uid } from '../core/store';
-import type { BlockItem, BlockShape, EketItem, Item, KallaxItem, ObjOpts } from '../core/types';
+import type { BlockItem, BlockShape, EketItem, Item, KallaxItem, ObjOpts, SofaArms } from '../core/types';
+import { sofaProduct, sofaSize } from '../core/objects-sofas';
 import { EKET, EKET_LINKS, EKET_VARIANTS, eketDef, eketDims, eketDisplayName, eketMinPrice, type EketVariant } from '../core/eket';
 import { h, svg } from './dom';
 import { numberField, segmented, switchRow, tip } from './controls';
@@ -281,6 +282,8 @@ interface Draft {
   color?: string;
   /** Parametric objects (TV, custom table, frame). */
   opts?: ObjOpts;
+  /** VIMLE armrests picked by the user (else each variant's default). */
+  arms?: SofaArms;
 }
 
 const TYPE_TIPS: Partial<Record<BlockShape, TKey>> = {
@@ -365,7 +368,16 @@ function buildObjectGroups(): HTMLElement[] {
   collideSw.el.classList.add('lib-collide');
   const editor = h('div', { class: 'obj-editor' }, params, collideSw.el, objTile);
 
-  const nameOf = (shape: BlockShape) => drafts[shape].name ?? autoName(shape, drafts[shape].variant, undefined, drafts[shape].opts);
+  /** VIMLE armrests of the draft: the user's pick, else the variant's default (null: no option). */
+  const armsOf = (shape: BlockShape, vid = drafts[shape].variant): SofaArms | null => {
+    const v = variantOf(shape, vid);
+    return v?.arms ? (drafts[shape].arms ?? v.arms.def) : null;
+  };
+  const optsOf = (shape: BlockShape): ObjOpts | undefined => {
+    const a = armsOf(shape);
+    return a ? { ...(drafts[shape].opts ?? {}), arms: a } : drafts[shape].opts;
+  };
+  const nameOf = (shape: BlockShape) => drafts[shape].name ?? autoName(shape, drafts[shape].variant, undefined, optsOf(shape));
 
   const makeObject = (): BlockItem => {
     const shape = active, o = drafts[shape];
@@ -381,7 +393,12 @@ function buildObjectGroups(): HTMLElement[] {
       it.variant = o.variant;
       if (o.opts) it.opts = { ...o.opts };
       syncParam(it);
-    } else if (v && OBJECT_BY_SHAPE[shape].variants) { it.variant = v.id; it.size = { ...v.size }; }
+    } else if (v && OBJECT_BY_SHAPE[shape].variants) {
+      it.variant = v.id;
+      const arms = armsOf(shape);
+      it.size = sofaSize(v, arms);
+      if (arms) it.opts = { arms };
+    }
     const c = colorOf(shape, o.variant, o.color);
     if (c) it.color = c.id;
     if ((shape === 'door' || variantOf(shape, o.variant)?.chaise) && o.mirror) it.mirror = true;
@@ -439,8 +456,17 @@ function buildObjectGroups(): HTMLElement[] {
         num(t('dim.d'), t('aria.frameDepth'), o.d, v => o.d = v, { min: 2, axis: 'y' }),
         num(t('dim.h'), t('aria.height'), o.h, v => o.h = v, { min: 20, axis: 'z' })));
     } else if (def.variants) {
-      nodes.push(variantPicker({ shape, value: o.variant, onPick: id => { o.variant = id; render(); } }).el);
+      nodes.push(variantPicker({ shape, value: o.variant, onPick: id => { o.variant = id; render(); }, arms: vv => armsOf(shape, vv.id) }).el);
       const v = variantOf(shape, o.variant);
+      // VIMLE: narrow / wide armrests (wide by default for the méridienne)
+      if (v?.arms) nodes.push(inlineRow(t('obj.sofa.arms'), segmented<SofaArms>({
+        ariaLabel: t('obj.sofa.armsAria'), size: 'sm', value: armsOf(shape) ?? 'narrow', cls: 'handle-seg arms-seg',
+        options: [
+          { value: 'narrow', label: t('obj.sofa.armsNarrow'), tip: t('obj.sofa.armsNarrowTip') },
+          { value: 'wide', label: t('obj.sofa.armsWide'), tip: t('obj.sofa.armsWideTip') },
+        ],
+        onChange: a => { o.arms = a; render(); },
+      }).el));
       // sofa with a chaise longue: side seen from the front (right by default)
       if (v?.chaise) nodes.push(inlineRow(t('obj.sofa.chaise'), segmented<'r' | 'l'>({
         ariaLabel: t('obj.sofa.chaiseAria'), size: 'sm', value: o.mirror ? 'l' : 'r', cls: 'handle-seg chaise-seg',
@@ -479,7 +505,7 @@ function buildObjectGroups(): HTMLElement[] {
       else preview.replaceChildren(icon(def.icon, 40));
     } else {
       const v = def.variants ? variantOf(shape, o.variant) : undefined;
-      const s = v && !isParamShape(shape) ? v.size : { w: o.w, d: o.d, h: o.h };
+      const s = v && !isParamShape(shape) ? sofaSize(v, armsOf(shape)) : { w: o.w, d: o.d, h: o.h };
       dims = shape === 'wall' ? `${fmtCm(s.w)} × ${fmtCm(s.h)} cm` : `${fmtCm(s.w)} × ${fmtCm(s.d)} × ${fmtCm(s.h)} cm`;
       if (isParamShape(shape)) {
         const st = paramState(shape);
@@ -497,9 +523,10 @@ function buildObjectGroups(): HTMLElement[] {
     tileDims.textContent = dims;
     // IKEA price of the product (sofas…)
     const pv = def.variants && !isParamShape(shape) ? variantOf(shape, o.variant) : undefined;
-    tilePrice.textContent = pv?.price != null ? fmtEur(pv.price) : '';
-    tilePrice.hidden = pv?.price == null;
-    tilePrice.title = pv?.priceApprox ? t('bom.notePriceApprox') : '';
+    const pp = pv ? sofaProduct(pv, armsOf(shape)) : undefined;
+    tilePrice.textContent = pp?.price != null ? fmtEur(pp.price) : '';
+    tilePrice.hidden = pp?.price == null;
+    tilePrice.title = pp?.approx ? t('bom.notePriceApprox') : '';
     if (!collideNew) extra = [extra, t('obj.noCollisions')].filter(Boolean).join(' · ');
     tileExtra.textContent = extra;
     tileExtra.hidden = !extra;

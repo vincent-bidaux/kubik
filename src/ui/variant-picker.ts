@@ -4,7 +4,8 @@
 //    size / model chips of the selected type; otherwise one chip row
 //  · colours (ObjectVariant.colors) → round swatches (two-tone when hex2)
 import { OBJECT_BY_SHAPE, variantOf, type ObjectColor, type ObjectVariant } from '../core/objects';
-import type { BlockShape } from '../core/types';
+import type { BlockShape, SofaArms } from '../core/types';
+import { sofaProduct, sofaSize } from '../core/objects-sofas';
 import { fmtCm } from '../core/kallax';
 import { fmtEur } from '../core/finishes';
 import { t, type TKey } from '../core/i18n';
@@ -14,7 +15,11 @@ import { icon } from './icons';
 
 export const variantDims = (v: ObjectVariant) => `${fmtCm(v.size.w)} × ${fmtCm(v.size.d)} × ${fmtCm(v.size.h)} cm`;
 export const variantNote = (v: ObjectVariant | undefined) => (v?.noteKey ? t(v.noteKey as TKey) : '');
-const variantTip = (v: ObjectVariant) => [variantDims(v), variantNote(v), v.price != null ? fmtEur(v.price) : ''].filter(Boolean).join(' · ');
+/** Chip tooltip: size · note · price (VIMLE: size / price with the given armrests). */
+const variantTip = (v: ObjectVariant, arms: SofaArms | null = null) => {
+  const sz = sofaSize(v, v.arms ? arms : null), pr = sofaProduct(v, v.arms ? arms : null);
+  return [variantDims({ ...v, size: sz }), variantNote(v), pr.price != null ? fmtEur(pr.price) : ''].filter(Boolean).join(' · ');
+};
 
 /** Ordered type groups of a shape's variants ([] when the variants are not grouped). */
 export function variantGroups(shape: BlockShape): string[] {
@@ -25,7 +30,11 @@ export function variantGroups(shape: BlockShape): string[] {
 
 export interface VariantPicker { el: HTMLElement; set(id: string | undefined): void; setDisabled(d: boolean): void }
 
-export function variantPicker(o: { shape: BlockShape; value: string | undefined; onPick: (id: string) => void; cls?: string }): VariantPicker {
+/**
+ * `arms`: armrests the chip tooltips describe for variants that offer them
+ * (VIMLE): a fixed choice, or per variant (the default of a NEW item).
+ */
+export function variantPicker(o: { shape: BlockShape; value: string | undefined; onPick: (id: string) => void; cls?: string; arms?: (v: ObjectVariant) => SofaArms | null }): VariantPicker {
   const def = OBJECT_BY_SHAPE[o.shape];
   const vs = def.variants ?? [];
   const groups = variantGroups(o.shape);
@@ -52,7 +61,7 @@ export function variantPicker(o: { shape: BlockShape; value: string | undefined;
     const list = groups.length ? vs.filter(v => (v.groupKey ?? '') === shownGroup) : vs;
     chipBtns = list.map(v => {
       const el = h('button', { type: 'button', class: 'chip' }, t(v.labelKey as TKey));
-      tip(el, variantTip(v));
+      tip(el, variantTip(v, o.arms?.(v) ?? null));
       el.addEventListener('click', () => { if (v.id !== current) o.onPick(v.id); });
       return { el, id: v.id };
     });
@@ -61,6 +70,8 @@ export function variantPicker(o: { shape: BlockShape; value: string | undefined;
   };
   const sync = () => {
     for (const c of chipBtns) {
+      const v = vs.find(x => x.id === c.id);
+      if (v?.arms && o.arms) tip(c.el, variantTip(v, o.arms(v)));
       const on = c.id === current;
       c.el.classList.toggle('on', on);
       c.el.setAttribute('aria-pressed', String(on));

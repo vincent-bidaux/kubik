@@ -14,11 +14,14 @@
 // box drawing with softened corners — a clean technical drawing from any view.
 //
 // Material groups (finish colours, game): 0 = cover, 1 = legs.
+// VIMLE armrests: narrow (15 cm) or wide (22.5 cm) — `item.opts.arms`.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Size3 } from '../core/types';
 import { variantOf } from '../core/objects';
+import { VIMLE_ARM } from '../core/objects-sofas';
+import type { SofaArms } from '../core/types';
 import { lineGeo, pushCircle, pushSeg, type Frustum, type ItemGeometry } from './item-geometry';
 import { loftRings, rodGeo, roundRectPts, type Ring } from './furniture-objects';
 
@@ -110,19 +113,23 @@ function soft(P: SofaParts, s: Soft) {
 // ── models (nominal IKEA sizes, chaise on the right) ─────────────────────
 
 /**
- * VIMLE: boxy modular sofa. Arms 15 × 68, back frame 68 high (15 deep), seat
+ * VIMLE: boxy modular sofa. Arms 15 × 68 (narrow) or 22.5 × 68 (wide: a broad
+ * flat-topped block, softer roundings, a top seam), back frame 68 high (15 deep), seat
  * cushions 18 cm thick (seat height 48, seat depth 55), thick back cushions
  * leaning back up to 83, small black feet (6 cm). Chaise: 81 cm seat section,
  * 164 deep, seat cushion 125 deep, storage under the seat (lid seam).
  */
-function vimle(P: SofaParts, W: number, seats: number, chaise: boolean) {
-  const A = 15, L = 6, D = 98, DD = chaise ? 164 : D, oy = DD - D;
+function vimle(P: SofaParts, W: number, seats: number, chaise: boolean, A = VIMLE_ARM.narrow) {
+  const L = 6, D = 98, DD = chaise ? 164 : D, oy = DD - D;
+  const wide = A > VIMLE_ARM.narrow + 0.01;
   const zArm = 68, zBase = 30, zSeat = 48, zTop = 83, back = 15;
   const yBackF = oy + D - back;                    // back frame front face
   const xs1 = chaise ? W - A - 81 : W - A;         // end of the regular seats
   // arms (the chaise-side arm runs the whole chaise length)
-  soft(P, { x0: 0, x1: A, y0: oy, y1: DD, z0: L, z1: zArm, rt: 3.5, rb: 1, rc: 3.5 });
-  soft(P, { x0: W - A, x1: W, y0: chaise ? 0 : oy, y1: DD, z0: L, z1: zArm, rt: 3.5, rb: 1, rc: 3.5 });
+  // wide arms: broad boxy block, slightly softer edges, a seam around the padded top
+  const arm = wide ? { rt: 5, rb: 1, rc: 4.5, seams: [zArm - 7] } : { rt: 3.5, rb: 1, rc: 3.5 };
+  soft(P, { x0: 0, x1: A, y0: oy, y1: DD, z0: L, z1: zArm, ...arm });
+  soft(P, { x0: W - A, x1: W, y0: chaise ? 0 : oy, y1: DD, z0: L, z1: zArm, ...arm });
   // back frame
   soft(P, { x0: A, x1: W - A, y0: yBackF, y1: DD, z0: L, z1: zArm, rt: 3, rb: 1, rc: 1.5 });
   // base platform(s)
@@ -220,17 +227,20 @@ function mirrorGeo(g: THREE.BufferGeometry, W: number) {
   p.needsUpdate = true; n.needsUpdate = true;
 }
 
-export function buildSofa(key: string, s: Size3, variant?: string, mirror = false): ItemGeometry {
+/** `arms`: VIMLE armrests (wide: each arm 7.5 cm wider, same seat). */
+export function buildSofa(key: string, s: Size3, variant?: string, mirror = false, arms: SofaArms | null = null): ItemGeometry {
   const id = variantOf('sofa', variant)?.id ?? 'vimle3';
-  const N = NOMINAL[id] ?? NOMINAL.vimle3;
+  const N0 = NOMINAL[id] ?? NOMINAL.vimle3;
+  const A = arms === 'wide' && id.startsWith('vimle') ? VIMLE_ARM.wide : VIMLE_ARM.narrow;
+  const N = { ...N0, w: N0.w + 2 * (A - VIMLE_ARM.narrow) };
   const P = new SofaParts();
   switch (id) {
-    case 'vimle2': vimle(P, N.w, 2, false); break;
-    case 'vimle3m': vimle(P, N.w, 2, true); break;
+    case 'vimle2': vimle(P, N.w, 2, false, A); break;
+    case 'vimle3m': vimle(P, N.w, 2, true, A); break;
     case 'kivik2': kivik(P, N.w, 2); break;
     case 'kivik3': kivik(P, N.w, 3); break;
     case 'glostad2': glostad(P, N.w); break;
-    default: vimle(P, N.w, 3, false);
+    default: vimle(P, N.w, 3, false, A);
   }
   const flip = mirror && !!variantOf('sofa', id)?.chaise;
   const w = Math.max(s.w, 1), d = Math.max(s.d, 1), h = Math.max(s.h, 1);

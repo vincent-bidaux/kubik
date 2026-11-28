@@ -7,6 +7,7 @@ import type { InsertType, Item, KallaxItem } from './types';
 import { t, lang, locale } from './i18n';
 import { EKET_COLOR_BY_ID, EKET_LEG_BY_ID, eketDef, eketDims, eketPrice, effectiveEketColor, type EketColorId } from './eket';
 import { colorOf, variantOf } from './objects';
+import { sofaArms, sofaProduct, sofaSize } from './objects-sofas';
 import type { TKey } from './i18n';
 
 export type FinishId =
@@ -180,15 +181,19 @@ export function buildBom(items: Item[], docFinish: FinishId | undefined, basket:
       // catalogue objects with an IKEA price (sofas): one line per product × colour (× chaise side)
       const v = it.shape ? variantOf(it.shape, it.variant) : undefined;
       if (!it.shape || !v || v.price == null) continue;
+      // VIMLE armrests (absent = narrow): own size, name, price and product page
+      const arms = sofaArms(v, it.opts);
+      const pr = sofaProduct(v, arms), sz = sofaSize(v, arms);
       const c = colorOf(it.shape, v.id, it.color);
       const cm = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale);
-      const bits = [`${cm(v.size.w)}×${cm(v.size.d)}×${cm(v.size.h)} cm`];
+      const bits = [`${cm(sz.w)}×${cm(sz.d)}×${cm(sz.h)} cm`];
       if (c) bits.push(t(c.labelKey as TKey));
       if (v.chaise) bits.push(it.mirror ? t('obj.sofa.chaiseLeftLong') : t('obj.sofa.chaiseRightLong'));
       add({
-        key: `o:${it.shape}:${v.id}:${c?.id ?? ''}${v.chaise ? (it.mirror ? ':L' : ':R') : ''}`,
-        label: t((v.nameKey ?? v.labelKey) as TKey), detail: bits.join(' · '), unit: v.price, kind: 'object', url: v.url,
-        note: v.priceApprox ? t('bom.notePriceApprox') : undefined,
+        key: `o:${it.shape}:${v.id}:${c?.id ?? ''}${v.chaise ? (it.mirror ? ':L' : ':R') : ''}${arms === 'wide' ? ':AW' : ''}`,
+        label: t((v.nameKey ?? v.labelKey) as TKey) + (arms === 'wide' ? t('obj.sofa.wideArmsSuffix') : ''),
+        detail: bits.join(' · '), unit: pr.price ?? null, kind: 'object', url: pr.url,
+        note: pr.approx ? t('bom.notePriceApprox') : undefined,
       });
       continue;
     }

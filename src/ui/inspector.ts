@@ -1,9 +1,10 @@
 // Right inspector: composition summary / single item / multi-selection.
 import { store } from '../core/store';
-import type { BlockItem, BlockShape, EketItem, Item, KallaxItem, Rotation } from '../core/types';
+import type { BlockItem, BlockShape, EketItem, Item, KallaxItem, Rotation, SofaArms } from '../core/types';
+import { applySofaArms, sofaArms, sofaProduct, sofaSize } from '../core/objects-sofas';
 import { fmtCm, frameSize, isOfficial, itemBox, kallaxNominal, unionBox, worldSize, MAX_CELLS, legsAvailable, KALLAX, cylinderDims, cylinderSize, collides, nextOfficial } from '../core/kallax';
 import { DEFAULT_EKET_COLOR, EKET, EKET_COLORS, EKET_LEGS, EKET_LEG_BY_ID, eketLegsAllowed, type EketLegId, EKET_VARIANTS, eketColorSold, eketDef, eketDims, eketDisplayName, eketMinPrice, eketPrice, effectiveEketColor, type EketColorId, type EketVariant } from '../core/eket';
-import { BASKET_VARIANTS, DEFAULT_FINISH, KALLAX_LEGS_COLORS, type KallaxLegsColor, buildBom, fmtEur, frameFinishes, frameSold, type BasketVariant, type FinishId } from '../core/finishes';
+import { BASKET_VARIANTS, DEFAULT_FINISH, KALLAX_LEGS_COLORS, type KallaxLegsColor, buildBom, fmtEur, frameFinishes, frameSold, legsLabel, legsPrice, type BasketVariant, type FinishId } from '../core/finishes';
 import { itemEuler, normAngle, type Axis3 } from '../core/orient';
 import { toggleEyedropper } from '../interaction/rotate-tool';
 import { h, clear, toast } from './dom';
@@ -185,8 +186,10 @@ function itemPanel(id: string): Panel {
   let collideSw: ReturnType<typeof switchRow> | null = null;
   let eketChips: { el: HTMLButtonElement; v: EketVariant }[] = [];
   let eketP: ReturnType<typeof finishPicker<EketColorId>> | null = null;
-  let legsColorSeg: ReturnType<typeof segmented<KallaxLegsColor>> | null = null;
-  let legsColorRow: HTMLElement | null = null;
+  let legsChips: { el: HTMLButtonElement; id: KallaxLegsColor }[] = [];
+  let legsGroup: HTMLElement | null = null;
+  let legsNote: HTMLElement | null = null;
+  const legsLink = h('div', { class: 'product-link-row' });
   let eketLegsSw: ReturnType<typeof switchRow> | null = null;
   let eketLegChips: { el: HTMLButtonElement; id: EketLegId }[] = [];
   let eketLegsGroup: HTMLElement | null = null;
@@ -225,6 +228,8 @@ function itemPanel(id: string): Panel {
   let handleSeg: ReturnType<typeof segmented<'r' | 'l'>> | null = null;
   let chaiseSeg: ReturnType<typeof segmented<'r' | 'l'>> | null = null;
   let chaiseRow: HTMLElement | null = null;
+  let armsSeg: ReturnType<typeof segmented<SofaArms>> | null = null;
+  let armsRow: HTMLElement | null = null;
   let variantPick: VariantPicker | null = null;
   let colorP: ColorPicker | null = null;
   let paramEd: ParamEditor | null = null;
@@ -235,28 +240,32 @@ function itemPanel(id: string): Panel {
     const cur = () => { const x = store.getItem(id); return x && x.kind === 'kallax' ? x : it0; };
     colsSt = stepper({ label: t('insp.columns'), value: it0.cols, min: 1, max: MAX_CELLS, next: (v, dir) => nextOfficial('cols', v, cur().rows, dir), onChange: v => store.update(d => { const x = d.items.find(i => i.id === id); if (x && x.kind === 'kallax') { x.name = renameKallax(x, x.cols, x.rows, v, x.rows); x.cols = v; } }) });
     rowsSt = stepper({ label: t('insp.rows'), value: it0.rows, min: 1, max: MAX_CELLS, next: (v, dir) => nextOfficial('rows', cur().cols, v, dir), onChange: v => store.update(d => { const x = d.items.find(i => i.id === id); if (x && x.kind === 'kallax') { x.name = renameKallax(x, x.cols, x.rows, x.cols, v); x.rows = v; } }) });
+    // underframe ("piètement", like the EKET legs): switch (+17,5 cm, lifts what is stacked
+    // on the unit) + colour chips (white / black, same price) + product link
+    let lastLegsColor: KallaxLegsColor = it0.legsColor ?? 'blanc';
+    const setLegs = (on: boolean, color: KallaxLegsColor = lastLegsColor) => {
+      const x0 = store.getItem(id);
+      if (!x0 || x0.kind !== 'kallax' || store.isLocked(x0) || (on && !legsAvailable(x0.cols, x0.rows))) return;
+      if (!!x0.legs === on && (!on || (x0.legsColor ?? 'blanc') === color)) return;
+      store.update(d => {
+        const x = d.items.find(i => i.id === id);
+        if (x && x.kind === 'kallax') setKallaxLegs(d.items, x, on, color);
+      });
+    };
     legsSw = switchRow({
-      label: t('insp.legs'), hint: `+${fmtCm(KALLAX.legs)} cm · 2×2, 2×4, 4×3, 4×4`, icon: 'arrowUp', value: !!it0.legs,
-      onChange: v => store.update(d => {
-        const x = d.items.find(i => i.id === id);
-        if (!x || x.kind !== 'kallax' || !!x.legs === v) return;
-        liftStacked(d.items, x, v ? KALLAX.legs : -KALLAX.legs);
-        x.legs = v;
-        x.name = x.name.replace(LEGS_SUFFIX_RE, '') + (v && /^Kallax \d×\d/.test(x.name) ? t('kallax.legsSuffix') : '');
-      }),
+      label: t('insp.kallaxLegs'), hint: t('insp.kallaxLegsHintOff', { cm: fmtCm(KALLAX.legs) }), icon: 'arrowUp', value: !!it0.legs,
+      onChange: v => setLegs(v),
     });
-    // underframe colour ("KALLAX Structure" white / black, same price)
-    legsColorSeg = segmented<KallaxLegsColor>({
-      ariaLabel: t('insp.legsColor'), size: 'sm', value: it0.legsColor ?? 'blanc', cls: 'legs-seg',
-      options: KALLAX_LEGS_COLORS.map(c => ({ value: c.id, label: c.label })),
-      onChange: v => store.update(d => {
-        const x = d.items.find(i => i.id === id);
-        if (!x || x.kind !== 'kallax' || (x.legsColor ?? 'blanc') === v) return;
-        if (v === 'blanc') delete x.legsColor; else x.legsColor = v;
-      }),
+    legsChips = KALLAX_LEGS_COLORS.map(c => {
+      const b = h('button', { type: 'button', class: 'chip leg-chip' }, h('span', { class: 'leg-dot', style: `--sw:${c.hex}`, 'aria-hidden': 'true' }), c.label);
+      b.addEventListener('click', () => { if (!b.disabled) { lastLegsColor = c.id; setLegs(true, c.id); } });
+      return { el: b, id: c.id };
     });
-    legsColorRow = h('div', { class: 'obj-row insp-row legs-color-row' }, h('span', { class: 'obj-row-label' }, t('insp.eketColor')), legsColorSeg.el);
-    sizeGroup = group(t('insp.cells'), h('div', { class: 'steppers' }, colsSt.el, rowsSt.el), legsSw.el, legsColorRow);
+    legsNote = h('p', { class: 'hint legs-note' });
+    legsGroup = h('div', { class: 'insp-group legs-group kallax-legs-group' }, legsSw.el,
+      h('div', { class: 'chips insp-chips leg-chips', role: 'group', 'aria-label': t('insp.kallaxLegsAria') }, legsChips.map(c => c.el)),
+      legsNote, legsLink);
+    sizeGroup = group(t('insp.cells'), h('div', { class: 'steppers' }, colsSt.el, rowsSt.el));
   } else if (it0.kind === 'eket') {
     // EKET: version chips (each product has its own size), colour, product link
     const setVariant = (v: EketVariant) => store.update(d => {
@@ -351,17 +360,47 @@ function itemPanel(id: string): Panel {
       const x = d.items.find(i => i.id === id);
       if (!x || x.kind !== 'block' || !x.shape) return;
       const v = variantOf(x.shape, vid);
-      if (!v || (variantOf(x.shape, x.variant)?.id === v.id && x.size.w === v.size.w && x.size.d === v.size.d && x.size.h === v.size.h)) return;
+      if (!v) return;
+      // VIMLE armrests: kept from one VIMLE to another, else the variant's default
+      const prevArms = sofaArms(variantOf(x.shape, x.variant), x.opts);
+      const arms = v.arms ? (prevArms ?? v.arms.def) : null;
+      const sz = sofaSize(v, arms);
+      if (variantOf(x.shape, x.variant)?.id === v.id && x.size.w === sz.w && x.size.d === sz.d && x.size.h === sz.h) return;
       const wasAuto = isAutoName(x);
       // position is the min corner: it stays put, the object grows / shrinks from there
       x.variant = v.id;
-      x.size = { ...v.size };
+      x.size = sz;
+      if (arms) x.opts = { ...(x.opts ?? {}), arms };
+      else if (x.opts) { delete x.opts.arms; if (!Object.keys(x.opts).length) delete x.opts; }
       if (v.colors?.length) { if (!v.colors.some(c => c.id === x.color)) x.color = v.colors[0].id; }
       else delete x.color;
       if (!v.chaise) delete x.mirror;
-      if (wasAuto) x.name = autoName(x.shape, v.id);
+      if (wasAuto) x.name = autoName(x.shape, v.id, undefined, x.opts);
     });
-    variantPick = variantPicker({ shape, value: it0.variant, onPick: setVariant, cls: 'insp-variants' });
+    variantPick = variantPicker({
+      shape, value: it0.variant, onPick: setVariant, cls: 'insp-variants',
+      // chip tooltips: VIMLE size / price with this item's armrests (what setVariant keeps), else the variant default
+      arms: v => { const x = store.getItem(id); return (x && x.kind === 'block' ? sofaArms(variantOf(shape, x.variant), x.opts) : null) ?? v.arms?.def ?? null; },
+    });
+    // VIMLE armrests: narrow / wide (resizes the sofa, the chaise end stays put)
+    if (OBJECT_BY_SHAPE[shape].variants!.some(v => v.arms)) {
+      armsSeg = segmented<SofaArms>({
+        ariaLabel: t('obj.sofa.armsAria'), size: 'sm', value: sofaArms(variantOf(shape, it0.variant), it0.opts) ?? 'narrow', cls: 'handle-seg arms-seg',
+        options: [
+          { value: 'narrow', label: t('obj.sofa.armsNarrow'), tip: t('obj.sofa.armsNarrowTip') },
+          { value: 'wide', label: t('obj.sofa.armsWide'), tip: t('obj.sofa.armsWideTip') },
+        ],
+        onChange: a => store.update(d => {
+          const x = d.items.find(i => i.id === id);
+          const v = x && x.kind === 'block' && x.shape ? variantOf(x.shape, x.variant) : undefined;
+          if (!x || x.kind !== 'block' || !v?.arms || sofaArms(v, x.opts) === a) return;
+          const wasAuto = isAutoName(x);
+          applySofaArms(x, v, a);
+          if (wasAuto) x.name = autoName(x.shape, v.id, undefined, x.opts);
+        }),
+      });
+      armsRow = h('div', { class: 'obj-row insp-row arms-row' }, h('span', { class: 'obj-row-label' }, t('obj.sofa.arms')), armsSeg.el);
+    }
     // sofas with a chaise longue: side seen from the front
     if (OBJECT_BY_SHAPE[shape].variants!.some(v => v.chaise)) {
       chaiseSeg = segmented<'r' | 'l'>({
@@ -375,7 +414,7 @@ function itemPanel(id: string): Panel {
       });
       chaiseRow = h('div', { class: 'obj-row insp-row chaise-row' }, h('span', { class: 'obj-row-label' }, t('obj.sofa.chaise')), chaiseSeg.el);
     }
-    sizeGroup = group(t('insp.variant'), variantPick.el, chaiseRow, variantNoteEl, linkHost);
+    sizeGroup = group(t('insp.variant'), variantPick.el, armsRow, chaiseRow, variantNoteEl, linkHost);
     if (OBJECT_BY_SHAPE[shape].variants!.some(v => v.colors?.length)) {
       colorP = colorPicker({
         cls: 'insp-group',
@@ -453,6 +492,7 @@ function itemPanel(id: string): Panel {
     group(t('common.position'), h('div', { class: 'fields-3' }, fx.el, fy.el, fz.el)),
     group(t('insp.rotation'), h('div', { class: 'rot-rows' }, rotZ.row, ...rotRows.map(r => r.row))),
     sizeGroup,
+    ...(legsGroup ? [legsGroup] : []),
     ...(colorP ? [colorP.el] : []),
     ...(finishP ? [finishP.el] : []),
     ...(eketLegsGroup ? [eketLegsGroup] : []),
@@ -468,6 +508,7 @@ function itemPanel(id: string): Panel {
   for (const f of [fw, fd, fh]) if (f) editables.push(f);
   if (handleSeg) editables.push(handleSeg);
   if (chaiseSeg) editables.push(chaiseSeg);
+  if (armsSeg) editables.push(armsSeg);
   if (variantPick) editables.push(variantPick);
 
   const update = () => {
@@ -484,14 +525,31 @@ function itemPanel(id: string): Panel {
       typeLabel.replaceChildren(`Kallax ${it.cols}×${it.rows} · ${kallaxNominal(it.cols)}×${kallaxNominal(it.rows)} cm `,
         ...(off ? [] : [h('span', { class: 'pill pill-custom' }, t('common.custom'))]));
       colsSt!.set(it.cols); rowsSt!.set(it.rows);
-      const can = legsAvailable(it.cols, it.rows) || !!it.legs;
+      // underframe: shown disabled (with why) for the formats IKEA does not make it for
+      const ok = legsAvailable(it.cols, it.rows);
+      const can = ok || !!it.legs;
+      const lw = it.cols === 2 ? 76 : 146;
       legsSw!.set(!!it.legs);
       legsSw!.input.disabled = !can || locked;
       legsSw!.el.classList.toggle('disabled', !can);
-      legsSw!.el.title = can ? '' : t('insp.legsTitle');
-      legsColorSeg!.set(it.legsColor ?? 'blanc');
-      legsColorSeg!.setDisabled(locked);
-      legsColorRow!.hidden = !it.legs;
+      legsGroup!.classList.toggle('unavailable', !ok);
+      const hint = legsSw!.el.querySelector('small');
+      if (hint) hint.textContent = ok ? t('insp.kallaxLegsHint', { cm: fmtCm(KALLAX.legs), w: lw }) : t('insp.kallaxLegsHintOff', { cm: fmtCm(KALLAX.legs) });
+      const col = it.legsColor ?? 'blanc';
+      for (const c of legsChips) {
+        const on = !!it.legs && c.id === col;
+        c.el.classList.toggle('on', on);
+        c.el.setAttribute('aria-pressed', String(on));
+        c.el.disabled = locked || !ok;
+        const lc = KALLAX_LEGS_COLORS.find(x => x.id === c.id)!;
+        tip(c.el, ok ? t('insp.kallaxLegsTip', { product: `${legsLabel(it.cols)}, ${lc.label.toLocaleLowerCase()}`, price: fmtEur(legsPrice(it.cols)) }) : t('insp.kallaxLegsUnavailable'));
+      }
+      legsNote!.hidden = ok;
+      legsNote!.textContent = it.legs ? `${t('insp.kallaxLegsUnavailable')}. ${t('insp.kallaxLegsLegacy')}` : t('insp.kallaxLegsUnavailable');
+      const legUrl = it.legs && ok ? KALLAX_LEGS_COLORS.find(x => x.id === col)?.urls[lw as 76 | 146] : undefined;
+      const legLink = productLink(legUrl);
+      legsLink.replaceChildren(...(legLink ? [legLink] : []));
+      legsLink.hidden = !legLink;
       finishP!.set({
         value: it.finish ?? null, inherit: !it.finish, global: store.doc.finish ?? DEFAULT_FINISH,
         unavailable: f => notSoldIn([it], f), disabled: locked,
@@ -561,15 +619,18 @@ function itemPanel(id: string): Panel {
       // type · group · variant ("Lampe · Sur pied · Arc 190"); the group is skipped when it repeats the type ("Bureau · Bureaux")
       const type = objLabel(it.shape), grp = groupLabel(it.shape, it.variant);
       const sameRoot = grp && grp.toLocaleLowerCase().startsWith(type.toLocaleLowerCase().slice(0, 4));
-      typeLabel.textContent = [type, sameRoot ? '' : grp, variantLabel(it.shape, it.variant)].filter(Boolean).join(' · ');
+      typeLabel.textContent = [type, sameRoot ? '' : grp, variantLabel(it.shape, it.variant),
+        sofaArms(v, it.opts) === 'wide' ? t('obj.sofa.armsWideLong') : ''].filter(Boolean).join(' · ');
       variantPick.set(v?.id);
       if (chaiseRow) { chaiseRow.hidden = !v?.chaise; chaiseSeg!.set(it.mirror ? 'l' : 'r'); }
+      const arms = sofaArms(v, it.opts);
+      if (armsRow) { armsRow.hidden = !arms; armsSeg!.set(arms ?? 'narrow'); }
       // IKEA price (sofas…)
       priceHost.replaceChildren(...(v?.price != null ? [priceCard([it], t('insp.price'))] : []));
       const note = variantNote(v);
       variantNoteEl.textContent = note;
       variantNoteEl.hidden = !note;
-      const link = productLink(v?.url);
+      const link = productLink(v ? sofaProduct(v, arms).url : undefined);
       linkHost.replaceChildren(...(link ? [link] : []));
       linkHost.hidden = !link;
       colorP?.set(v?.colors, it.color, locked);
@@ -658,6 +719,26 @@ function liftStacked(items: Item[], x: Item, dz: number) {
   }
 }
 
+/**
+ * Add / remove the underframe of a KALLAX (draft of a store.update()): lifts
+ * what is stacked on it, keeps the " + piètement" name suffix of auto-named
+ * units, sets the colour (white = absent). Returns whether anything changed.
+ */
+function setKallaxLegs(items: Item[], x: KallaxItem, on: boolean, color: KallaxLegsColor = x.legsColor ?? 'blanc'): boolean {
+  let changed = false;
+  if (!!x.legs !== on) {
+    liftStacked(items, x, on ? KALLAX.legs : -KALLAX.legs);
+    x.legs = on;
+    x.name = x.name.replace(LEGS_SUFFIX_RE, '') + (on && /^Kallax \d×\d/.test(x.name) ? t('kallax.legsSuffix') : '');
+    changed = true;
+  }
+  if (on && (x.legsColor ?? 'blanc') !== color) {
+    if (color === 'blanc') delete x.legsColor; else x.legsColor = color;
+    changed = true;
+  }
+  return changed;
+}
+
 function renameKallax(x: Item, c0: number, r0: number, c1: number, r1: number): string {
   return x.name === `Kallax ${c0}×${r0}` ? `Kallax ${c1}×${r1}` : x.name;
 }
@@ -743,6 +824,22 @@ function multiPanel(gid: string | null): Panel {
     onChange: v => cmd.setCollisions(v),
   });
   const collideHint = collideSw.el.querySelector('small');
+  // KALLAX underframe of the selected units: on = every compatible one gets it (one undo step)
+  const legsSw = switchRow({
+    label: t('insp.kallaxLegs'), hint: t('insp.kallaxLegsMulti', { cm: fmtCm(KALLAX.legs) }), icon: 'arrowUp', value: false,
+    onChange: v => {
+      const ks = editable().filter(isKallax).filter(k => v ? !k.legs && legsAvailable(k.cols, k.rows) : !!k.legs);
+      if (!ks.length) { legsSw.set(!v); return; }
+      const ids = new Set(ks.map(k => k.id));
+      store.update(d => {
+        // lowest units first: what they lift is then lifted again by the units under it, in order
+        const xs = d.items.filter((x): x is KallaxItem => ids.has(x.id) && x.kind === 'kallax').sort((p, q) => p.position.z - q.position.z);
+        for (const x of xs) setKallaxLegs(d.items, x, v);
+      });
+    },
+  });
+  const legsHint = legsSw.el.querySelector('small');
+  const legsGroup = h('div', { class: 'insp-group legs-group kallax-legs-group' }, legsSw.el);
   const collideGroup = h('div', { class: 'insp-group collide-group' }, collideSw.el);
   const priceHost = h('div', { class: 'price-host' });
   // a whole group turns as one (about its pivot): Z angle of its reference member
@@ -754,6 +851,7 @@ function multiPanel(gid: string | null): Panel {
     group(gid ? t('group.size') : t('insp.groupSize'), dimsHost),
     ...(rotZ ? [group(t('insp.rotation'), h('div', { class: 'rot-rows' }, rotZ.row))] : []),
     priceHost,
+    legsGroup,
     finishP.el,
     eketP.el,
     collideGroup,
@@ -803,6 +901,25 @@ function multiPanel(gid: string | null): Panel {
         unavailable: f => notSoldIn(ks, f),
         disabled: ks.every(k => store.isLocked(k)),
       });
+    }
+    // underframe of the selected KALLAX (compatible ones only)
+    legsGroup.hidden = !ks.length;
+    if (ks.length) {
+      const okK = ks.filter(k => legsAvailable(k.cols, k.rows));
+      const withL = ks.filter(k => k.legs);
+      const allOn = okK.length > 0 && okK.every(k => k.legs);
+      const mixed = withL.length > 0 && !allOn;
+      legsSw.set(allOn);
+      legsSw.input.classList.toggle('mixed', mixed);
+      if (mixed) legsSw.input.setAttribute('aria-checked', 'mixed');
+      const none = !okK.length && !withL.length;
+      legsSw.input.disabled = none || ks.every(k => store.isLocked(k));
+      legsSw.el.classList.toggle('disabled', none);
+      legsGroup.classList.toggle('unavailable', none);
+      if (legsHint) legsHint.textContent = none ? t('insp.kallaxLegsMultiNone')
+        : mixed ? t('insp.kallaxLegsMixed')
+        : okK.length < ks.length ? t('insp.kallaxLegsMultiSome', { cm: fmtCm(KALLAX.legs), n: okK.length, total: ks.length })
+        : t('insp.kallaxLegsMulti', { cm: fmtCm(KALLAX.legs) });
     }
     eketP.el.hidden = !es.length;
     if (es.length) {

@@ -48,6 +48,12 @@ export interface ObjectVariant {
   priceApprox?: boolean;
   /** Sofa with a chaise longue: right side by default, `item.mirror` = on the left. */
   chaise?: boolean;
+  /**
+   * VIMLE: sold with narrow or wide armrests (`item.opts.arms`, see
+   * core/objects-sofas.ts). `size` / `url` / `price` are the narrow-arm ones;
+   * `def` = armrests of NEW items.
+   */
+  arms?: { def: 'narrow' | 'wide'; wideUrl?: string; widePrice?: number; widePriceApprox?: boolean };
 }
 
 export interface ObjectDef {
