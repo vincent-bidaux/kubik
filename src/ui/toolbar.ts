@@ -14,6 +14,7 @@ import { addSelectionToComponents } from './components';
 import { selectionHasGroups } from '../core/groups';
 import type { MenuItem } from './popover';
 import { toggleWalk } from '../interaction/walk/walk-mode';
+import { openTutorial } from './tutorial';
 
 export interface ToolbarHooks {
   toggleSidebar(): void;
@@ -161,6 +162,7 @@ export function buildToolbar(host: HTMLElement, hooks: ToolbarHooks) {
       disabled: !selectionHasGroups(store.selection, store.items) },
     { label: `${t('comp.addTitle')}…`, icon: 'component', action: () => { void addSelectionToComponents(); }, disabled: !store.selection.length },
     { label: t('menu.shortcuts'), icon: 'keyboard', kbd: '?', action: hooks.openShortcuts, separatorBefore: true },
+    { label: t('menu.tutorial'), icon: 'tutorial', action: () => openTutorial({ returnFocus: moreBtn }) },
     // Language: two checkable items (labels in their own language, like macOS)
     ...(([['fr', 'Français'], ['en', 'English']] as [Lang, string][]).map(([l, label], i) => ({
       label, lang: l, checked: lang === l, heading: i === 0 ? t('menu.language') : undefined,

@@ -36,6 +36,7 @@ const P: Record<string, string> = {
   books: '<rect x="3.5" y="4" width="4.5" height="16" rx="1"/><rect x="9.5" y="4" width="4.5" height="16" rx="1"/><path d="m15.4 5.2 4.3-1.1 3.4 15.1-4.3 1z" transform="translate(-1.4 .4)"/>',
   magnet: '<path d="M6 3.5v8a6 6 0 0 0 12 0v-8"/><path d="M6 3.5h3.5v8a2.5 2.5 0 0 0 5 0v-8H18M6 7.5h3.5M14.5 7.5H18"/>',
   cursor: '<path d="M5.5 3.5 18 11l-5.6 1.4-2.6 5.6z"/>',
+  tutorial: '<path d="M12 4.5 2.5 9l9.5 4.5L21.5 9z"/><path d="M6.5 11v4.3c0 1.5 2.5 2.7 5.5 2.7s5.5-1.2 5.5-2.7V11M21.5 9v5.5"/>',
   keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2.2"/><path d="M6 9.5h.01M9 9.5h.01M12 9.5h.01M15 9.5h.01M18 9.5h.01M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01M8 15h8"/>',
   docNew: '<path d="M13.5 3.5H7A2 2 0 0 0 5 5.5v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13.5 3.5V9H19M12 12v5M9.5 14.5h5"/>',
   cylinder: '<ellipse cx="6.5" cy="12" rx="2.5" ry="4.5"/><path d="M6.5 7.5h11M6.5 16.5h11"/><path d="M17.5 7.5a2.5 4.5 0 0 1 0 9"/>',

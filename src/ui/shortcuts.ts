@@ -15,6 +15,7 @@
 import { h, isMac, svg } from './dom';
 import { icon } from './icons';
 import { t, type TKey } from '../core/i18n';
+import { openTutorial } from './tutorial';
 
 type Mouse = 'click' | 'dblclick' | 'clickEmpty' | 'drag' | 'rdrag' | 'rclick' | 'mdrag' | 'wheel' | 'pinch' | 'mouse';
 type Part = string | { m: Mouse };
@@ -189,6 +190,7 @@ const COL_MIN = 300;
 
 export function buildShortcutsSheet() {
   const close = h('button', { type: 'button', class: 'sheet-close', 'aria-label': t('common.close') }, icon('xmark', 14));
+  const replay = h('button', { type: 'button', class: 'sc-replay' }, icon('tutorial', 14), t('tuto.replay'));
   const els = new Map<SectionId, HTMLElement>(sections().map(s => [s.id,
     h('section', { class: 'sc-section', 'aria-labelledby': `sc-sec-${s.id}` },
       h('h3', { id: `sc-sec-${s.id}` }, icon(s.icon, 15), s.title),
@@ -211,10 +213,11 @@ export function buildShortcutsSheet() {
       h('div', { class: 'sc-titles' },
         h('h2', { id: 'sheet-title' }, t('sc.title')),
         h('p', null, isMac ? t('sc.platformMac') : t('sc.platformPc'))),
-      close),
+      replay, close),
     body,
   );
   close.addEventListener('click', () => closeSheet());
+  replay.addEventListener('click', () => { closeSheet(); setTimeout(() => openTutorial(), 170); });
   // click on the backdrop (outside the panel) closes
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeSheet(); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });

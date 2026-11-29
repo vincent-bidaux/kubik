@@ -1031,6 +1031,13 @@ body.moving .viewport canvas { cursor: grabbing !important; }
 .sc-titles { flex: 1; min-width: 0; }
 .sc-titles h2 { margin: 0; font: 600 16px/1.2 var(--font-display); letter-spacing: -.015em; }
 .sc-titles p { margin: 2px 0 0; font-size: 12px; color: var(--text-2); }
+.sc-replay {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 10px 0 8px; margin-right: 4px; border: 0; border-radius: 13px;
+  font: 500 12px/1 var(--font); color: var(--accent-text); background: transparent; cursor: pointer;
+}
+.sc-replay:hover { background: var(--accent-soft); }
+.sc-replay:focus-visible { outline: none; box-shadow: var(--focus); }
 .sc-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   padding: 14px 20px 6px;

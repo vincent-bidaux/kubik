@@ -28,6 +28,7 @@ import { seedIfFirstLaunch } from './ui/seed';
 import { initAccount } from './ui/account';
 import { initComponents } from './ui/components';
 import { localizeDoc } from './ui/localize-doc';
+import { maybeAutoShowTutorial, isTutorialOpen } from './ui/tutorial';
 
 const LS_LAYOUT = 'kallax-designer:layout';
 
@@ -79,7 +80,7 @@ function boot() {
   buildProjectsSheet({ importJSON: openJSON });
   // ⌘S / ⇧⌘S / ⌘O work everywhere, even while typing in a field
   window.addEventListener('keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || isTutorialOpen()) return;
     const k = e.key.toLowerCase();
     if (k === 's') {
       e.preventDefault();
@@ -122,6 +123,8 @@ function boot() {
 
   seedIfFirstLaunch().then(loaded => {
     if (loaded) requestAnimationFrame(() => viewport.zoomToFit(false));
+    // onboarding: once the shell has faded in and the default project is on screen
+    setTimeout(maybeAutoShowTutorial, 450);
   });
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
 }
