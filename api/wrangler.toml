@@ -1,10 +1,15 @@
-# Kallax Designer API — accounts (email + 6-digit code) and project sync.
-# Served on kallax.abpq.cc/api/* (zone route), same origin as the Pages app.
+# Kubik API — accounts (email + 6-digit code) and project sync.
+# Served on kubik.abpq.cc/api/* (zone route), same origin as the Pages app.
+# kallax.abpq.cc/api/* (the app's old host) stays routed during the transition.
+# The Worker / D1 keep their historical "kallax-*" names (infrastructure, not user-visible).
 name = "kallax-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
-routes = [{ pattern = "kallax.abpq.cc/api/*", zone_name = "abpq.cc" }]
+routes = [
+  { pattern = "kubik.abpq.cc/api/*", zone_name = "abpq.cc" },
+  { pattern = "kallax.abpq.cc/api/*", zone_name = "abpq.cc" },
+]
 
 [[d1_databases]]
 binding = "DB"
@@ -16,4 +21,7 @@ name = "EMAIL"
 
 [vars]
 MAIL_FROM = "noreply@abpq.cc"
-APP_ORIGIN = "https://kallax.abpq.cc"
+# Comma-separated; the first origin is the public URL used in e-mails.
+APP_ORIGIN = "https://kubik.abpq.cc"
+# Also accepted by the Origin (CSRF) check — the old host, during the transition.
+ALT_ORIGINS = "https://kallax.abpq.cc"

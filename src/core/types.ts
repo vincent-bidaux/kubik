@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// Kallax Designer — shared model types
+// Kubik — shared model types
 // Units: centimetres everywhere.
 // World axes (Z-up, like an architecture / CAD tool):
 //   X → right (width)   Y → back (depth)   Z → up (height)

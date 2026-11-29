@@ -1,8 +1,8 @@
 // Account: passwordless sign-in (email + 6-digit code), session state, the
 // toolbar's account button and the sign-in sheet.
 //
-// The API only exists on kallax.abpq.cc. Elsewhere (kallax.pages.dev, a static
-// server) GET /api/me answers 404 / HTML: accounts are "unavailable" and
+// The API only exists on kubik.abpq.cc (and kallax.abpq.cc, the old host, during
+// the transition). Elsewhere (kallax.pages.dev, a static server) GET /api/me answers 404 / HTML: accounts are "unavailable" and
 // everything keeps working locally.
 import { h, toast, MOD } from './dom';
 import { icon } from './icons';
@@ -17,7 +17,7 @@ export type AccountState = 'unknown' | 'signedOut' | 'signedIn' | 'unavailable';
 export type AccountReason = 'init' | 'signin' | 'signout' | 'expired';
 export interface AccountEvent { user: User | null; prev: User | null; reason: AccountReason }
 
-export const ACCOUNT_HOST = 'kallax.abpq.cc';
+export const ACCOUNT_HOST = 'kubik.abpq.cc';
 export const ACCOUNT_URL = `https://${ACCOUNT_HOST}/`;
 /** Last signed-in email, to draw the avatar right away on startup (no flash). */
 const LS_HINT = 'kallax-designer:account-hint';

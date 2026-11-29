@@ -410,11 +410,14 @@ async function renameProject(id: string, name: string) {
 }
 
 // ── backups ───────────────────────────────────────────────
-interface Backup { kind: 'kallax-designer-backup'; version: 1; exportedAt: string; projects: { name: string; createdAt: number; updatedAt: number; doc: DesignDoc }[] }
+// `kind` of backup files: 'kubik-backup' now; 'kallax-designer-backup' (before the rename to Kubik) still accepted.
+const BACKUP_KIND = 'kubik-backup';
+const LEGACY_BACKUP_KIND = 'kallax-designer-backup';
+interface Backup { kind: typeof BACKUP_KIND | typeof LEGACY_BACKUP_KIND; version: 1; exportedAt: string; projects: { name: string; createdAt: number; updatedAt: number; doc: DesignDoc }[] }
 
 export function isBackup(d: unknown): d is Backup {
   const b = d as Backup;
-  return !!b && b.kind === 'kallax-designer-backup' && Array.isArray(b.projects);
+  return !!b && (b.kind === BACKUP_KIND || b.kind === LEGACY_BACKUP_KIND) && Array.isArray(b.projects);
 }
 
 /** Download one saved project as JSON. */
@@ -422,7 +425,7 @@ async function downloadProject(id: string) {
   try {
     const doc = await backend.read(id);
     if (!doc) { toast(t('prj.notFound')); return; }
-    downloadJSON(doc, `${slug(doc.name)}.kallax.json`);
+    downloadJSON(doc, `${slug(doc.name)}.kubik.json`);
   } catch (e) { report(e, 'other'); }
 }
 
@@ -437,7 +440,7 @@ export async function exportAllProjects() {
     const failed = docs.find((x): x is PromiseRejectedResult => x.status === 'rejected');
     if (failed) throw failed.reason;
     const backup: Backup = {
-      kind: 'kallax-designer-backup', version: 1, exportedAt: new Date().toISOString(),
+      kind: BACKUP_KIND, version: 1, exportedAt: new Date().toISOString(),
       projects: list.map((p, i) => {
         const d = docs[i];
         return { name: p.name, createdAt: p.createdAt, updatedAt: p.updatedAt, doc: d.status === 'fulfilled' ? d.value! : null! };

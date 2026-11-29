@@ -5,15 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#1e1e21" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="description" content="Composez vos meubles IKEA KALLAX en 3D, cotes exactes au centimètre, rendu plan d’architecte." />
+    <meta name="description" content="Kubik — concevez vos meubles modulaires en 3D (compatibles IKEA KALLAX, EKET…), cotes exactes au centimètre, rendu plan d’architecte." />
+    <meta name="application-name" content="Kubik" />
+    <meta name="apple-mobile-web-app-title" content="Kubik" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kubik" />
+    <meta property="og:title" content="Kubik" />
+    <meta property="og:description" content="Concevez vos meubles modulaires en 3D (compatibles IKEA KALLAX, EKET…), cotes exactes au centimètre, rendu plan d’architecte." />
+    <meta property="og:url" content="https://kubik.abpq.cc/" />
+    <link rel="canonical" href="https://kubik.abpq.cc/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- <html lang>, <title> and the description are set at runtime from the UI language (src/core/i18n.ts). -->
-    <title>Kallax Designer</title>
+    <title>Kubik</title>
   </head>
   <body>
     <div id="app" class="app">
-      <noscript><span lang="fr">Kallax Designer nécessite JavaScript.</span> <span lang="en">Kallax Designer requires JavaScript.</span></noscript>
+      <noscript><span lang="fr">Kubik nécessite JavaScript.</span> <span lang="en">Kubik requires JavaScript.</span></noscript>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <!-- boot.ts: one-time data migration from kallax.abpq.cc, then loads the app (main.ts) -->
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

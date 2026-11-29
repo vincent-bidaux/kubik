@@ -4,8 +4,10 @@ import type { Dict } from './fr';
 
 export const en: Record<keyof Dict, string> = {
   // ── app / document ──
-  'app.title': 'Kallax Designer',
-  'app.description': 'Design IKEA KALLAX furniture in 3D, with exact dimensions to the centimetre and an architect’s blueprint look.',
+  'app.title': 'Kubik',
+  'app.description': 'Kubik — design modular furniture in 3D (compatible with IKEA KALLAX, EKET…), with exact dimensions to the centimetre and an architect’s blueprint look.',
+  'app.disclaimer': 'Kubik is not affiliated with IKEA. KALLAX, EKET… are trademarks of Inter IKEA Systems B.V.',
+  'migrate.done': 'Your projects from kallax.abpq.cc have been recovered',
   'doc.untitled': 'Untitled',
   'doc.copyName': '{name} (copy)',
   'layer.default': 'Layer {n}',
@@ -135,6 +137,8 @@ export const en: Record<keyof Dict, string> = {
   'menu.exportPNG': 'Export PNG',
   'menu.shortcuts': 'Keyboard shortcuts',
   'menu.tutorial': 'Tutorial',
+  'menu.about': 'About Kubik',
+  'about.desc': 'Design modular furniture in 3D — shelving compatible with IKEA KALLAX and EKET, inserts, objects — with exact dimensions to the centimetre and an architect’s blueprint look.',
   'menu.language': 'Language',
 
   // ── status bar ──
@@ -179,7 +183,7 @@ export const en: Record<keyof Dict, string> = {
   'file.newDoc': 'New document — {mod}Z to undo',
   'file.exportedJSON': 'Document exported (JSON)',
   'file.opened': '“{name}” opened',
-  'file.invalid': 'Invalid file — a Kallax Designer JSON export is expected',
+  'file.invalid': 'Invalid file — a Kubik JSON export is expected',
   'file.exportedPNG': 'Image exported (PNG)',
   'file.pngFailed': 'Couldn’t export PNG',
 
@@ -995,7 +999,7 @@ export const en: Record<keyof Dict, string> = {
   'key.dblclick': 'double-click',
   'sb.langAria': 'Interface language',
   'seed.defaultName': 'Default library',
-  'file.backupName': 'kallax-projects-{date}.json',
+  'file.backupName': 'kubik-projects-{date}.json',
   'insp.rotZAria': 'Angle around Z (degrees)',
   'insp.rotZTip': 'Angle around the vertical axis, in degrees (decimals allowed)',
   'insp.rotTiltNote': 'X / Y: 90° steps',

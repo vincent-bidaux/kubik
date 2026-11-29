@@ -1,7 +1,9 @@
-# Kallax Designer — spécification
+# Kubik — spécification
 
-Web app (Vite + TypeScript + Three.js, aucun framework UI) pour composer des meubles à partir
-d'étagères IKEA KALLAX, rendu "dessin technique". Hébergée sur Cloudflare Pages (`dist/`).
+Web app **Kubik** (Vite + TypeScript + Three.js, aucun framework UI) pour composer des meubles modulaires
+à partir d'étagères compatibles IKEA KALLAX / EKET, rendu "dessin technique". Hébergée sur Cloudflare Pages (`dist/`),
+https://kubik.abpq.cc (anciennement « Kallax Designer » sur kallax.abpq.cc). Kubik n'est pas affilié à IKEA ; KALLAX, EKET…
+sont des marques d'Inter IKEA Systems B.V. : ces noms ne servent qu'à désigner les produits du catalogue, jamais l'app.
 Langue de l'interface : **français**. Unités : **cm partout**.
 
 ## Exigences (cahier des charges utilisateur)
@@ -50,6 +52,7 @@ Langue de l'interface : **français**. Unités : **cm partout**.
 | `src/render/lines.ts` | fat lines (LineSegments2) — **figé** |
 | `src/render/viewport.ts` (+ `render/*` internes) | renderer, scène, caméras, transitions, grille, origine, meshes Kallax/blocs, modes de rendu, picking, ghost |
 | `src/render/measurements.ts`, `src/render/viewcube.ts` | cotes + étiquettes, ViewCube |
+| `src/boot.ts` (entrée), `src/migrate.ts`, `public/migrate.html` | migration unique des données locales kallax.abpq.cc → kubik.abpq.cc avant le chargement de l'app (clés `kallax-designer:*` conservées) |
 | `src/ui/*`, `src/interaction/*`, `src/main.ts`, `index.html`, `src/styles.css` | shell Apple, bibliothèque, inspecteur, calques, réglages, drag & drop, snapping, raccourcis |
 
 Interfaces : `src/core/contracts.ts`.

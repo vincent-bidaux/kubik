@@ -7,13 +7,14 @@ import { t } from '../core/i18n';
 export interface AlertBtn { label: string; value: string; kind: 'plain' | 'primary' | 'destructive' }
 
 /** Alert with buttons. Resolves with the value of the button pressed (Escape = 'cancel' if offered). */
-export function alertSheet(o: { title: string; message?: string; buttons: AlertBtn[]; icon?: string }): Promise<string> {
+export function alertSheet(o: { title: string; message?: string; footnote?: string; buttons: AlertBtn[]; icon?: string }): Promise<string> {
   return new Promise(resolve => {
     const btns = o.buttons.map(b => h('button', { type: 'button', class: `alert-btn ${b.kind}` }, b.label));
     const dlg = h('dialog', { class: 'alert', 'aria-labelledby': 'alert-title', 'aria-describedby': o.message ? 'alert-msg' : undefined },
       h('div', { class: 'alert-icon' }, icon(o.icon ?? 'cube', 26)),
       h('h2', { class: 'alert-title', id: 'alert-title' }, o.title),
       o.message ? h('p', { class: 'alert-msg', id: 'alert-msg' }, o.message) : null,
+      o.footnote ? h('p', { class: 'alert-foot' }, o.footnote) : null,
       h('div', { class: 'alert-btns' }, btns),
     );
     const finish = (v: string) => { dlg.close(); dlg.remove(); resolve(v); };
@@ -52,5 +53,15 @@ export function promptName(o: {
     document.body.appendChild(dlg);
     dlg.showModal();
     input.select();
+  });
+}
+
+/** "À propos de Kubik": what the app is, and the trademark notice (Kubik is not an IKEA product). */
+export function openAbout(): Promise<string> {
+  return alertSheet({
+    title: t('app.title'), icon: 'cube',
+    message: t('about.desc'),
+    footnote: `${t('app.disclaimer')} · kubik.abpq.cc`,
+    buttons: [{ label: t('common.close'), value: 'cancel', kind: 'primary' }],
   });
 }

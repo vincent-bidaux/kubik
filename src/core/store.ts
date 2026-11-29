@@ -23,6 +23,8 @@ function sanitizeAngles(d: DesignDoc): DesignDoc {
 export type StoreEvent = 'doc' | 'selection' | 'settings' | 'hover';
 type Listener = (ev: StoreEvent) => void;
 
+// localStorage keys keep the historical `kallax-designer:` prefix on purpose (app renamed Kubik):
+// they are internal, and renaming them would lose every user's saved data. Same everywhere else.
 const LS_DOC = 'kallax-designer:doc';
 const LS_SETTINGS = 'kallax-designer:settings';
 

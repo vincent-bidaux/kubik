@@ -1,5 +1,5 @@
-// Kallax Designer API — passwordless accounts (email + 6-digit code) and project sync.
-// Routes (same origin as the app, under /api):
+// Kubik API — passwordless accounts (email + 6-digit code) and project sync.
+// Routes (same origin as the app, under /api — kubik.abpq.cc, and kallax.abpq.cc, the old host, during the transition):
 //   POST   /api/auth/request   {email, lang}        → send a code
 //   POST   /api/auth/verify    {email, code}        → session cookie
 //   GET    /api/me                                  → current user
@@ -16,7 +16,29 @@ interface Env {
   DB: D1Database;
   EMAIL: { send(msg: { to: string; from: string | { email: string; name?: string }; subject: string; text: string; html: string }): Promise<unknown> };
   MAIL_FROM: string;
+  /** The app's origin(s): comma-separated; the first one is the public URL used in e-mails. */
   APP_ORIGIN: string;
+  /** Extra origins allowed to make state-changing calls (comma-separated), e.g. the old host https://kallax.abpq.cc. */
+  ALT_ORIGINS?: string;
+}
+
+const APP_NAME = 'Kubik';
+const DEFAULT_ORIGIN = 'https://kubik.abpq.cc';
+
+const originList = (v: string | undefined) => (v || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean);
+/** Public URL of the app (links in e-mails). */
+const appUrl = (env: Env) => originList(env.APP_ORIGIN)[0] || DEFAULT_ORIGIN;
+/** Local development: http(s) on a loopback host, any port. */
+const LOOPBACK_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+/**
+ * CSRF: may a state-changing request with this Origin header go through?
+ * Allowed: the request's own origin, APP_ORIGIN / ALT_ORIGINS (both hosts during the
+ * kallax → kubik transition) and loopback dev origins (the session cookie is
+ * SameSite=Lax and host-only, so a loopback page never carries it here anyway).
+ */
+function originAllowed(origin: string, env: Env, self: string): boolean {
+  if (origin === self || LOOPBACK_RE.test(origin)) return true;
+  return [...originList(env.APP_ORIGIN), ...originList(env.ALT_ORIGINS)].includes(origin);
 }
 
 const CODE_TTL = 10 * 60 * 1000;          // 10 min
@@ -83,21 +105,23 @@ async function currentUser(req: Request, env: Env): Promise<{ id: string; email:
 }
 
 // ── email ───────────────────────────────────────────────────
-function codeEmail(code: string, lang: 'fr' | 'en') {
+function codeEmail(code: string, lang: 'fr' | 'en', url: string) {
   const fr = lang === 'fr';
-  const subject = fr ? `${code} — votre code Kallax Designer` : `${code} — your Kallax Designer code`;
+  const subject = fr ? `Votre code ${APP_NAME} : ${code}` : `Your ${APP_NAME} code: ${code}`;
   const intro = fr ? 'Voici votre code de connexion :' : 'Here is your sign-in code:';
   const note = fr ? 'Il expire dans 10 minutes. Si vous n’avez rien demandé, ignorez cet email.'
     : 'It expires in 10 minutes. If you didn’t ask for it, just ignore this email.';
-  const text = `${intro}\n\n${code}\n\n${note}\n\nKallax Designer — https://kallax.abpq.cc`;
+  const host = url.replace(/^https?:\/\//, '');
+  const text = `${intro}\n\n${code}\n\n${note}\n\n${APP_NAME} — ${url}`;
   const spaced = code.split('').join('&#8202;');
   const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="420" cellpadding="0" cellspacing="0" style="max-width:420px;background:#fff;border-radius:14px;padding:28px 28px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
-<tr><td style="font-size:13px;font-weight:600;color:#1a4a8c;letter-spacing:.02em">KALLAX DESIGNER</td></tr>
+<tr><td style="font-size:13px;font-weight:600;color:#1a4a8c;letter-spacing:.02em">KUBIK</td></tr>
 <tr><td style="padding-top:18px;font-size:15px;line-height:1.45">${intro}</td></tr>
 <tr><td style="padding:18px 0;font-size:34px;font-weight:700;letter-spacing:.18em;font-variant-numeric:tabular-nums;color:#1a4a8c">${spaced}</td></tr>
 <tr><td style="font-size:13px;line-height:1.5;color:#6e6e73">${note}</td></tr>
+<tr><td style="padding-top:18px;font-size:12px;line-height:1.5;color:#8e8e93">${APP_NAME} — <a href="${url}" style="color:#1a4a8c;text-decoration:none">${host}</a></td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, text, html };
 }
@@ -130,9 +154,9 @@ async function requestCode(req: Request, env: Env): Promise<Response> {
     env.DB.prepare('DELETE FROM code_requests WHERE created_at < ?').bind(now - 86400_000),
   ]);
 
-  const m = codeEmail(code, lang);
+  const m = codeEmail(code, lang, appUrl(env));
   try {
-    await env.EMAIL.send({ to: email, from: { email: env.MAIL_FROM, name: 'Kallax Designer' }, subject: m.subject, text: m.text, html: m.html });
+    await env.EMAIL.send({ to: email, from: { email: env.MAIL_FROM, name: APP_NAME }, subject: m.subject, text: m.text, html: m.html });
   } catch (e) {
     console.error('email send failed', String(e));
     return json({ error: 'send_failed' }, 502);
@@ -272,10 +296,10 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '');
-    // CSRF: state-changing requests must come from the app's origin
+    // CSRF: state-changing requests must come from the app's origin(s)
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const origin = req.headers.get('origin');
-      if (origin && origin !== env.APP_ORIGIN && origin !== url.origin) return json({ error: 'forbidden' }, 403);
+      if (origin && !originAllowed(origin, env, url.origin)) return json({ error: 'forbidden' }, 403);
     }
     try {
       if (path === '/api/auth/request' && req.method === 'POST') return await requestCode(req, env);

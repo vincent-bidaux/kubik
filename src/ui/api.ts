@@ -1,4 +1,4 @@
-// Same-origin JSON client for the accounts / projects API (kallax.abpq.cc/api/*).
+// Same-origin JSON client for the accounts / projects API (kubik.abpq.cc/api/*).
 // The session lives in an HttpOnly cookie set by the server: every call sends
 // credentials: 'same-origin'. On hosts without the API (kallax.pages.dev, a
 // plain static server) /api/* answers 404 or the SPA's HTML: see `isApiResponse`.

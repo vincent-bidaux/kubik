@@ -38,6 +38,8 @@ export interface ProjectBackend {
 export class StorageFullError extends Error { constructor() { super('storage_full'); } }
 
 // ── this browser ───────────────────────────────────────────
+// Keys keep the `kallax-designer:` prefix (pre-Kubik name): renaming them would lose local projects.
+// src/migrate.ts copies them from kallax.abpq.cc on the first launch on kubik.abpq.cc.
 const LS_INDEX = 'kallax-designer:projects';
 const LS_PROJECT = (id: string) => `kallax-designer:project:${id}`;
 

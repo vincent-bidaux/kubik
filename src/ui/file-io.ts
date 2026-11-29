@@ -7,7 +7,7 @@ import { detachProject, isBackup, importBackup } from './projects';
 import { t } from '../core/i18n';
 
 export function slug(s: string) {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'kallax';
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'kubik';
 }
 
 function download(href: string, filename: string) {
@@ -34,7 +34,7 @@ export function newDocument() {
 export function exportJSON() {
   const blob = new Blob([JSON.stringify(store.doc, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  download(url, `${slug(store.doc.name)}.kallax.json`);
+  download(url, `${slug(store.doc.name)}.kubik.json`);
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   toast(t('file.exportedJSON'));
 }

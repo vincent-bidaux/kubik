@@ -2,8 +2,10 @@
 // `{name}` placeholders are filled by t(); plural pairs use `.one` / `.other`.
 export const fr = {
   // ── app / document ──
-  'app.title': 'Kallax Designer',
-  'app.description': 'Composez vos meubles IKEA KALLAX en 3D, cotes exactes au centimètre, rendu plan d’architecte.',
+  'app.title': 'Kubik',
+  'app.description': 'Kubik — concevez vos meubles modulaires en 3D (compatibles IKEA KALLAX, EKET…), cotes exactes au centimètre, rendu plan d’architecte.',
+  'app.disclaimer': 'Kubik n’est pas affilié à IKEA. KALLAX, EKET… sont des marques d’Inter IKEA Systems B.V.',
+  'migrate.done': 'Vos projets de kallax.abpq.cc ont été récupérés',
   'doc.untitled': 'Sans titre',
   'doc.copyName': '{name} (copie)',
   'layer.default': 'Calque {n}',
@@ -133,6 +135,8 @@ export const fr = {
   'menu.exportPNG': 'Exporter PNG',
   'menu.shortcuts': 'Raccourcis clavier',
   'menu.tutorial': 'Tutoriel',
+  'menu.about': 'À propos de Kubik',
+  'about.desc': 'Concevez vos meubles modulaires en 3D — étagères compatibles IKEA KALLAX et EKET, habillages, objets — avec des cotes exactes au centimètre et un rendu plan d’architecte.',
   'menu.language': 'Langue',
 
   // ── status bar ──
@@ -177,7 +181,7 @@ export const fr = {
   'file.newDoc': 'Nouveau document — {mod}Z pour annuler',
   'file.exportedJSON': 'Document exporté (JSON)',
   'file.opened': '« {name} » ouvert',
-  'file.invalid': 'Fichier invalide — un export JSON de Kallax Designer est attendu',
+  'file.invalid': 'Fichier invalide — un export JSON de Kubik est attendu',
   'file.exportedPNG': 'Image exportée (PNG)',
   'file.pngFailed': 'Export PNG impossible',
 
@@ -993,7 +997,7 @@ export const fr = {
   'key.dblclick': 'double-clic',
   'sb.langAria': 'Langue de l’interface',
   'seed.defaultName': 'Bibliothèque par défaut',
-  'file.backupName': 'kallax-projets-{date}.json',
+  'file.backupName': 'kubik-projets-{date}.json',
   'insp.rotZAria': 'Angle autour de Z (degrés)',
   'insp.rotZTip': 'Angle autour de la verticale, en degrés (décimales acceptées)',
   'insp.rotTiltNote': 'X / Y : pas de 90°',

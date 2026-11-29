@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>Kubik</title>
+</head>
+<body>
+<script>
+// Kubik — data hand-over from the old host (kallax.abpq.cc → kubik.abpq.cc).
+// Only does something when framed by https://kubik.abpq.cc (src/migrate.ts):
+// on a 'kubik-migrate-request' message from that origin, it answers with every
+// localStorage entry whose key starts with 'kallax-designer:' — nothing else.
+// Must stay reachable on kallax.abpq.cc (excluded from the redirect to kubik).
+(function () {
+  'use strict';
+  if (window.parent === window) return;
+  var PREFIX = 'kallax-designer:';
+  var allowed = 'https://kubik.abpq.cc';
+  // Local tests only (loopback host + debug flag): the app origin allowed to ask.
+  try {
+    var host = location.hostname;
+    if ((host === 'localhost' || host === '127.0.0.1' || host === '[::1]') && localStorage.getItem(PREFIX + 'debug') === '1') {
+      var o = localStorage.getItem(PREFIX + 'debug-migrate-to');
+      if (o) allowed = o;
+    }
+  } catch (e) { /* storage unavailable */ }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== allowed || e.source !== window.parent) return;
+    if (!e.data || e.data.type !== 'kubik-migrate-request') return;
+    var entries = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREFIX) === 0) {
+          var v = localStorage.getItem(k);
+          if (v !== null) entries[k] = v;
+        }
+      }
+    } catch (err) { /* storage unavailable: answer with nothing */ }
+    window.parent.postMessage({ type: 'kubik-migrate-data', entries: entries }, allowed);
+  });
+})();
+</script>
+</body>
+</html>

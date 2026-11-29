@@ -1,4 +1,4 @@
-// Kallax Designer — wiring.
+// Kubik — wiring (loaded by boot.ts once the one-time migration has run).
 import './styles.css';
 import { t } from './core/i18n';
 import { store } from './core/store';
@@ -11,7 +11,7 @@ import { installSelectMove } from './interaction/select-move';
 import { installMarquee } from './interaction/marquee';
 import { installKeyboard } from './interaction/keyboard';
 import { installCanvasContextMenu } from './ui/context-menus';
-import { h } from './ui/dom';
+import { h, toast } from './ui/dom';
 import { installTooltips } from './ui/controls';
 import { installPopoverDismiss } from './ui/popover';
 import { buildToolbar } from './ui/toolbar';
@@ -29,7 +29,9 @@ import { initAccount } from './ui/account';
 import { initComponents } from './ui/components';
 import { localizeDoc } from './ui/localize-doc';
 import { maybeAutoShowTutorial, isTutorialOpen } from './ui/tutorial';
+import { migration } from './migrate';
 
+// Storage keys keep the historical `kallax-designer:` prefix (internal; renaming them would lose users' data).
 const LS_LAYOUT = 'kallax-designer:layout';
 
 function applyTheme() {
@@ -120,6 +122,9 @@ function boot() {
   // Who am I? Silent: the account button already shows the last known state.
   void initAccount();
   initComponents();
+
+  // projects brought over from kallax.abpq.cc on this first launch (see migrate.ts)
+  if (migration.projectsRecovered) setTimeout(() => toast(t('migrate.done'), 5000), 600);
 
   seedIfFirstLaunch().then(loaded => {
     if (loaded) requestAnimationFrame(() => viewport.zoomToFit(false));

@@ -1,7 +1,9 @@
-# Kallax Designer
+# Kubik
 
-Concepteur de meubles à base d'étagères IKEA **KALLAX**, rendu « plan d'architecte ».
-→ **https://kallax.abpq.cc** (aussi https://kallax.pages.dev)
+Application de conception de meubles modulaires et d'aménagement de pièces en 3D, compatible avec les étagères IKEA **KALLAX**, **EKET** et d'autres produits IKEA (formats, habillages, finitions, prix), rendu « plan d'architecte ».
+→ **https://kubik.abpq.cc** (aussi https://kallax.pages.dev ; l'ancienne adresse https://kallax.abpq.cc redirige vers Kubik)
+
+> Kubik n'est pas affilié à IKEA. KALLAX, EKET… sont des marques d'Inter IKEA Systems B.V.
 
 ## Fonctions
 
@@ -39,7 +41,19 @@ Concepteur de meubles à base d'étagères IKEA **KALLAX**, rendu « plan d'arch
 - Objets accrochés en hauteur : glissés sur un mur, ils suivent le curseur ; déplacés, ils gardent leur hauteur
 - Compte sans mot de passe (email + code à 6 chiffres) : projets enregistrés dans le compte et retrouvés partout ; sans compte, projets dans le navigateur
 - Export JSON par projet ou « Tout exporter » (sauvegarde), réimportables
-- API : Worker `api/` (D1 + Cloudflare Email Service) sur kallax.abpq.cc/api/*
+- API : Worker `api/` (D1 + Cloudflare Email Service) sur kubik.abpq.cc/api/* (et kallax.abpq.cc/api/* pendant la transition)
+- À propos (menu « … ») : présentation et mention « non affilié à IKEA »
+
+## Changement de nom : kallax.abpq.cc → kubik.abpq.cc
+
+L'app s'appelait « Kallax Designer » sur https://kallax.abpq.cc. Les données locales (localStorage) étant propres à chaque origine :
+
+- Les clés localStorage gardent le préfixe historique `kallax-designer:` (internes ; les renommer ferait perdre les données).
+- Au premier lancement sur https://kubik.abpq.cc, `src/boot.ts` → `src/migrate.ts` charge en iframe cachée https://kallax.abpq.cc/migrate.html (`public/migrate.html`), qui renvoie par `postMessage` (origines vérifiées dans les deux sens) toutes les entrées `kallax-designer:*`. Elles sont importées avant le démarrage de l'app : seulement les clés absentes (jamais d'écrasement), listes de projets / composants fusionnées par id. Drapeau `kallax-designer:migrated-from-kallax` = `1` ensuite (une seule fois, même en cas d'échec ou d'expiration après 2,5 s). Toast « Vos projets de kallax.abpq.cc ont été récupérés ».
+- La redirection kallax.abpq.cc → kubik.abpq.cc doit exclure `/migrate.html` et `/migrate` (URL « propre » servie par Cloudflare Pages), et `/api/*` tant que la route du Worker y reste.
+- Les sessions (cookie propre à l'hôte) ne suivent pas : il faut se reconnecter sur kubik.abpq.cc. Les projets du compte sont sur le serveur et réapparaissent.
+- Les anciens exports (`*.kallax.json`, sauvegardes `kallax-designer-backup`) restent importables ; les nouveaux s'appellent `*.kubik.json` / `kubik-projets-<date>.json`.
+- Test local : `kallax-designer:debug` = `1` + `kallax-designer:debug-migrate-from` = origine source (ex. `http://localhost:4201`) côté app ; côté source (hôte loopback uniquement) `kallax-designer:debug` = `1` + `kallax-designer:debug-migrate-to` = origine de l'app (ex. `http://localhost:4200`). Utiliser deux ports de `localhost` (même site, donc stockage non partitionné dans l'iframe), pas `localhost` + `127.0.0.1`.
 
 ## Projet par défaut
 

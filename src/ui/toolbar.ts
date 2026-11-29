@@ -15,6 +15,7 @@ import { selectionHasGroups } from '../core/groups';
 import type { MenuItem } from './popover';
 import { toggleWalk } from '../interaction/walk/walk-mode';
 import { openTutorial } from './tutorial';
+import { openAbout } from './dialogs';
 
 export interface ToolbarHooks {
   toggleSidebar(): void;
@@ -163,6 +164,7 @@ export function buildToolbar(host: HTMLElement, hooks: ToolbarHooks) {
     { label: `${t('comp.addTitle')}…`, icon: 'component', action: () => { void addSelectionToComponents(); }, disabled: !store.selection.length },
     { label: t('menu.shortcuts'), icon: 'keyboard', kbd: '?', action: hooks.openShortcuts, separatorBefore: true },
     { label: t('menu.tutorial'), icon: 'tutorial', action: () => openTutorial({ returnFocus: moreBtn }) },
+    { label: t('menu.about'), icon: 'cube', action: () => { void openAbout(); } },
     // Language: two checkable items (labels in their own language, like macOS)
     ...(([['fr', 'Français'], ['en', 'English']] as [Lang, string][]).map(([l, label], i) => ({
       label, lang: l, checked: lang === l, heading: i === 0 ? t('menu.language') : undefined,
@@ -189,6 +191,7 @@ export function buildToolbar(host: HTMLElement, hooks: ToolbarHooks) {
   tip(sideBtn, t('tb.sidebarTip'));
   tip(inspBtn, t('inspector.title'));
   tip(moreBtn, t('tb.moreTip'));
+  tip(glyph, t('app.title'));
 
   // ── sync ──
   const sync = () => {
