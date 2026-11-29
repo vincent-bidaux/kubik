@@ -53,7 +53,7 @@ function build(): Tutorial {
 
   // ── left: brand · chapters · checkbox ──
   const appIcon = h('div', { class: 'tuto-appicon', 'aria-hidden': 'true' },
-    svg('<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 3h14v14H3zM10 3v14M3 10h14" fill="none" stroke="#fff" stroke-width="1.6"/></svg>'));
+    svg('<svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#1d4f91"/><rect x="22" y="52" width="26" height="26" rx="4" fill="#fff"/><rect x="52" y="52" width="26" height="26" rx="4" fill="#fff"/><rect x="22" y="22" width="26" height="26" rx="4" fill="#fff"/><rect x="57" y="13" width="26" height="26" rx="4" fill="#64d2ff" transform="rotate(14 70 26)"/></svg>'));
   const brand = h('div', { class: 'tuto-brand' }, appIcon,
     h('div', null, h('div', { class: 'tuto-name' }, t('app.title')), h('div', { class: 'tuto-sub' }, t('tuto.sub'))));
 

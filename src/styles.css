@@ -247,9 +247,8 @@ kbd {
 .app-glyph {
   width: 28px; height: 28px; border-radius: 7px; flex: none;
   display: grid; place-items: center;
-  color: #fff;
-  background: linear-gradient(180deg, #3577d6, #1a4a8c);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 .5px rgba(255, 255, 255, .25);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   margin: 0 6px 0 4px;
 }
 .doc-block { display: flex; flex-direction: column; min-width: 0; margin-right: 2px; }

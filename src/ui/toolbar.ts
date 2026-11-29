@@ -26,7 +26,9 @@ export interface ToolbarHooks {
 export function buildToolbar(host: HTMLElement, hooks: ToolbarHooks) {
   // ── left: sidebar toggle, glyph, document name, projects / account, undo/redo ──
   const sideBtn = button({ icon: 'sidebarLeft', label: t('tb.toggleSidebar'), iconOnly: true, cls: 'tb-btn', iconSize: 18, onClick: hooks.toggleSidebar });
-  const glyph = h('div', { class: 'app-glyph', 'aria-hidden': 'true' }, icon('cube', 17));
+  const glyph = h('div', { class: 'app-glyph', 'aria-hidden': 'true' });
+  // Kubik mark: three cubes + the fourth one arriving (same art as public/favicon.svg)
+  glyph.innerHTML = '<svg viewBox="0 0 100 100" width="28" height="28"><rect width="100" height="100" rx="22.5" fill="#1d4f91"/><rect x="22" y="52" width="26" height="26" rx="4" fill="#fff"/><rect x="52" y="52" width="26" height="26" rx="4" fill="#fff"/><rect x="22" y="22" width="26" height="26" rx="4" fill="#fff"/><rect x="57" y="13" width="26" height="26" rx="4" fill="#64d2ff" transform="rotate(14 70 26)"/></svg>';
   const nameInput = h('input', {
     class: 'doc-name', type: 'text', value: store.doc.name, spellcheck: 'false',
     'aria-label': t('tb.docName'), size: '1',
