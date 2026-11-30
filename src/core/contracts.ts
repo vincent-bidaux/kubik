@@ -20,6 +20,8 @@ export interface SurfaceHit {
   normal: Vec3;
   /** Item hit, or null for the ground plane (z = 0). */
   itemId: string | null;
+  /** Solid part hit, for items made of several parts (core/solids.ts). */
+  part?: import('./obb').OBB;
 }
 
 export interface GhostState {

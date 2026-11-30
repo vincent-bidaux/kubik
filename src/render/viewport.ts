@@ -16,6 +16,7 @@ import { THEMES, type ThemeTokens } from '../core/theme';
 import type { Projection, Settings, Vec3, ViewPreset } from '../core/types';
 import { unionBox } from '../core/kallax';
 import { rayOBB } from '../core/obb';
+import type { Solid } from '../core/solids';
 import { setLineResolution, makeLines, disposeObject } from './lines';
 import { fullGroups } from '../core/groups';
 import { ShearOrthoCamera } from './shear-camera';
@@ -380,10 +381,13 @@ export class Viewport implements ViewportAPI {
     const ray = this.rayAt(clientX, clientY);
     let best: string | null = null, bestT = Infinity;
     for (const v of this.views.values()) {
-      const h = rayOBB(ray.origin, ray.direction, v.obb);
-      if (!h) continue;
-      const t = Math.max(0, h.t0);
-      if (t < bestT) { bestT = t; best = v.item.id; }
+      // open structures: only their solid parts are hit (clicks go through the gaps)
+      for (const o of v.solids ?? [v.obb]) {
+        const h = rayOBB(ray.origin, ray.direction, o);
+        if (!h) continue;
+        const t = Math.max(0, h.t0);
+        if (t < bestT) { bestT = t; best = v.item.id; }
+      }
     }
     return best;
   }
@@ -397,14 +401,20 @@ export class Viewport implements ViewportAPI {
     const p = new THREE.Vector3();
     for (const v of this.views.values()) {
       if (ignore.has(v.item.id)) continue;
-      const h = rayOBB(ray.origin, ray.direction, v.obb);
-      if (!h) continue;
-      const inside = h.t0 < 0;
-      const t = inside ? h.t1 : h.t0;
-      if (t >= bestT) continue;
-      bestT = t;
-      ray.at(t, p);
-      hit = { point: { x: p.x, y: p.y, z: p.z }, normal: inside ? h.n1 : h.n0, itemId: v.item.id };
+      // open structures (loft bed, tables): their solid parts; tops of parts that are not
+      // surfaces (rails, pillars, ladder) let the pointer through to what is below
+      for (const o of v.solids ?? [v.obb]) {
+        const h = rayOBB(ray.origin, ray.direction, o);
+        if (!h) continue;
+        const inside = h.t0 < 0;
+        const t = inside ? h.t1 : h.t0;
+        const n = inside ? h.n1 : h.n0;
+        if (t >= bestT) continue;
+        if (v.solids && !(o as Solid).top && n.z > 0.5) continue;
+        bestT = t;
+        ray.at(t, p);
+        hit = { point: { x: p.x, y: p.y, z: p.z }, normal: n, itemId: v.item.id, ...(v.solids ? { part: o } : {}) };
+      }
     }
     // ground plane z = 0 (seen from above)
     if (ray.direction.z < -1e-9) {

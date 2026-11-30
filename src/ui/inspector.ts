@@ -18,7 +18,7 @@ import { t, tn, type TKey } from '../core/i18n';
 import { OBJECT_BY_SHAPE, colorOf, variantOf } from '../core/objects';
 import { autoName, fmtInch, groupLabel, isAutoName, objLabel, variantLabel } from './object-labels';
 import { paramEditor, type ParamEditor } from './param-editor';
-import { frameOpening, isParamShape, isWallHung, keepWallAnchor, syncParam, tableStyle, tvInch } from '../core/objects-params';
+import { frameOpening, isParamShape, isWallHung, keepBackAnchor, keepWallAnchor, syncParam, tableStyle, tvInch } from '../core/objects-params';
 import { colorPicker, productLink, variantNote, variantPicker, type ColorPicker, type VariantPicker } from './variant-picker';
 import { collisionBoxes } from '../interaction/placement';
 import { itemOBB, obbFootprintOverlap, obbOverlap } from '../core/obb';
@@ -336,10 +336,10 @@ function itemPanel(id: string): Panel {
       change: m => {
         const cur = store.getItem(id);
         if (!cur || cur.kind !== 'block' || store.isLocked(cur)) return;
-        const before = JSON.stringify([cur.variant, cur.size, cur.opts, cur.color]);
+        const before = JSON.stringify([cur.variant, cur.size, cur.opts, cur.color, !!cur.mirror]);
         const probe = structuredClone(cur);
         m(probe); syncParam(probe);
-        if (JSON.stringify([probe.variant, probe.size, probe.opts, probe.color]) === before) return;
+        if (JSON.stringify([probe.variant, probe.size, probe.opts, probe.color, !!probe.mirror]) === before) return;
         store.update(d => {
           const x = d.items.find(i => i.id === id);
           if (!x || x.kind !== 'block') return;
@@ -347,7 +347,9 @@ function itemPanel(id: string): Panel {
           const before = { size: { ...x.size }, rotation: x.rotation, tilt: x.tilt, hung: isWallHung(x) };
           m(x); syncParam(x);
           if (before.hung || isWallHung(x)) keepWallAnchor(before, x);
+          else if (x.shape === 'loft') keepBackAnchor(before, x);
           if (!x.opts || !Object.keys(x.opts).length) delete x.opts;
+          if (!x.mirror) delete x.mirror;
           if (wasAuto) x.name = autoName(x.shape, x.variant, undefined, x.opts);
         });
       },
@@ -609,6 +611,7 @@ function itemPanel(id: string): Panel {
       const type = objLabel(it.shape);
       let sub = '';
       if (it.shape === 'tv') sub = `${fmtInch(tvInch(it))} · ${variantLabel(it.shape, it.variant)}`;
+      else if (it.shape === 'loft') { const s = it.size; sub = `${fmtCm(s.w)} × ${fmtCm(s.d)} · ${it.mirror ? t('obj.loft.sideLeftLong') : t('obj.loft.sideRightLong')}`; }
       else if (it.shape === 'table') sub = [t(`obj.table.${tableStyle(it)}` as TKey), it.opts?.round ? t('obj.table.roundShort', { d: fmtCm(it.size.w) }) : ''].filter(Boolean).join(' · ');
       else { const op = frameOpening(it); sub = `${variantLabel(it.shape, it.variant)} · ${fmtCm(op.w)} × ${fmtCm(op.h)}`; }
       typeLabel.textContent = `${type} · ${sub}`;

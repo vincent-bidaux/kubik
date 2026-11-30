@@ -15,7 +15,7 @@ import { OBJECT_DEFS, OBJECT_GROUPS, OBJECT_BY_SHAPE, colorOf, variantOf, type O
 import { autoName, colorLabel, fmtInch, itemBaseZ, objLabel } from './object-labels';
 import { paramEditor, type ParamEditor, type ParamTarget } from './param-editor';
 import {
-  frameOpening, isParamShape, paramDefaults, syncParam, tableStyle, tvInch,
+  frameOpening, isParamShape, paramDefaults, syncParam, tableStyle, tvInch, type ParamShape,
 } from '../core/objects-params';
 import { colorPicker, variantNote, variantPicker } from './variant-picker';
 import { beginLibraryDrag } from '../interaction/drag-drop';
@@ -290,7 +290,7 @@ const TYPE_TIPS: Partial<Record<BlockShape, TKey>> = {
   box: 'obj.brickTip', cylinder: 'obj.roundTip', square: 'obj.squareTip',
   wall: 'obj.wallTip', window: 'obj.windowTip', door: 'obj.doorTip', skirting: 'obj.skirtingTip', radiator: 'obj.radiatorTip',
   bed: 'obj.bedTip', lamp: 'obj.lampTip', plant: 'obj.plantTip', desk: 'obj.deskTip', chair: 'obj.chairTip', sofa: 'obj.sofaTip',
-  tv: 'obj.tvTip', table: 'obj.tableTip', frame: 'obj.frameTip', human: 'obj.humanTip',
+  tv: 'obj.tvTip', table: 'obj.tableTip', frame: 'obj.frameTip', loft: 'obj.loftTip', human: 'obj.humanTip',
 };
 
 const WINDOW_PRESETS = [
@@ -315,10 +315,10 @@ function buildObjectGroups(): HTMLElement[] {
   // parametric objects: one editor per type, working on the draft
   const paramState = (shape: BlockShape): ParamTarget => {
     const o = drafts[shape];
-    return { shape, variant: o.variant, size: { w: o.w, d: o.d, h: o.h }, opts: o.opts ? { ...o.opts } : undefined, color: o.color };
+    return { shape, variant: o.variant, size: { w: o.w, d: o.d, h: o.h }, opts: o.opts ? { ...o.opts } : undefined, color: o.color, mirror: o.mirror || undefined };
   };
   const paramEds = new Map<BlockShape, ParamEditor>();
-  const paramEd = (shape: BlockShape & ('tv' | 'table' | 'frame')): ParamEditor => {
+  const paramEd = (shape: BlockShape & ParamShape): ParamEditor => {
     let ed = paramEds.get(shape);
     if (!ed) {
       ed = paramEditor(shape, {
@@ -328,7 +328,7 @@ function buildObjectGroups(): HTMLElement[] {
           m(st);
           syncParam(st);
           const o = drafts[shape];
-          o.variant = st.variant; o.w = st.size.w; o.d = st.size.d; o.h = st.size.h; o.opts = st.opts; o.color = st.color;
+          o.variant = st.variant; o.w = st.size.w; o.d = st.size.d; o.h = st.size.h; o.opts = st.opts; o.color = st.color; o.mirror = !!st.mirror;
           paramEds.get(shape)!.set(paramState(shape));
           updateTile();
         },
@@ -401,7 +401,7 @@ function buildObjectGroups(): HTMLElement[] {
     }
     const c = colorOf(shape, o.variant, o.color);
     if (c) it.color = c.id;
-    if ((shape === 'door' || variantOf(shape, o.variant)?.chaise) && o.mirror) it.mirror = true;
+    if ((shape === 'door' || shape === 'loft' || variantOf(shape, o.variant)?.chaise) && o.mirror) it.mirror = true;
     if (!collideNew) it.collide = false;
     return it;
   };
@@ -511,6 +511,7 @@ function buildObjectGroups(): HTMLElement[] {
         const st = paramState(shape);
         const bits: string[] = [];
         if (shape === 'tv') bits.push(fmtInch(tvInch(st)), t(v?.labelKey as TKey));
+        else if (shape === 'loft') bits.push(o.mirror ? t('obj.loft.sideLeftLong') : t('obj.loft.sideRightLong'), colorLabel(shape, v?.id, o.color));
         else if (shape === 'table') bits.push(t(`obj.table.${tableStyle(st)}` as TKey), st.opts?.round ? t('obj.table.roundShort', { d: fmtCm(st.size.w) }) : '', colorLabel(shape, v?.id, o.color));
         else { const op = frameOpening(st); bits.push(t('obj.frame.opening', { w: fmtCm(op.w), h: fmtCm(op.h) }), colorLabel(shape, v?.id, o.color)); }
         extra = bits.filter(Boolean).join(' · ');

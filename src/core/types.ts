@@ -69,7 +69,7 @@ export interface BlockItem extends ItemBase {
   axis?: 'x' | 'z';
   /** Preset variant for objects with options (bed size, lamp / plant height). See core/objects.ts. */
   variant?: string;
-  /** Door: handle on the left instead of the right (as seen from the front). Sofa: chaise longue on the left. */
+  /** Door: handle on the left instead of the right (as seen from the front). Sofa: chaise longue on the left. Loft bed: landing on the left. */
   mirror?: boolean;
   /** Colour option id for objects that have colours (e.g. IKEA chair colours). See ObjectVariant.colors. */
   color?: string;
@@ -92,6 +92,22 @@ export interface ObjOpts {
   leg?: number;
   /** Table: round top (Ø = width, depth = width). */
   round?: boolean;
+  /**
+   * Loft bed (core/objects-loft.ts), cm: bed block and landing block lengths
+   * (outside of the pillars), width (without the ladder), landing top, deck
+   * (top of the slats), pillar height, ladder foot projection, tread count,
+   * mattress (false = none), back bars (false = none).
+   */
+  loftBed?: number;
+  loftLand?: number;
+  loftWidth?: number;
+  loftLandH?: number;
+  loftDeck?: number;
+  loftH?: number;
+  loftLadder?: number;
+  loftSteps?: number;
+  loftMattress?: false;
+  loftBars?: false;
   /** VIMLE sofas: armrest width (core/objects-sofas.ts). Absent = narrow. */
   arms?: SofaArms;
 }
@@ -116,13 +132,14 @@ export interface EketItem extends ItemBase {
 /**
  * Block shapes. Blocks: 'box' (brique), 'cylinder' (round beam), 'square' (square beam).
  * House: 'wall', 'window', 'door', 'skirting', 'radiator'. Objects: 'bed', 'lamp', 'plant',
- * 'desk', 'chair', 'sofa', 'human' (standing figure) and the parametric 'tv', 'table', 'frame'.
+ * 'desk', 'chair', 'sofa', 'human' (standing figure) and the parametric 'tv', 'table', 'frame',
+ * 'loft' (loft bed with a landing, core/objects-loft.ts).
  */
 export type BlockShape =
   | 'box' | 'cylinder' | 'square'
   | 'wall' | 'window' | 'door' | 'skirting' | 'radiator'
   | 'bed' | 'lamp' | 'plant' | 'desk' | 'chair' | 'sofa'
-  | 'tv' | 'table' | 'frame'
+  | 'tv' | 'table' | 'frame' | 'loft'
   | 'human';
 
 export type Item = KallaxItem | BlockItem | EketItem;

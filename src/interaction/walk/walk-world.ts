@@ -17,6 +17,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { BlockItem, Item } from '../../core/types';
 import { itemOBB } from '../../core/obb';
+import { itemSolids } from '../../core/solids';
 import { itemMatrix, isUpright } from '../../core/orient';
 import { localSize, unionBox } from '../../core/kallax';
 import { computeWallHoles } from '../../render/wall-openings';
@@ -97,6 +98,15 @@ export function buildColliders(items: Item[]): Collider[] {
   for (const it of items) {
     if (passable(it)) continue;
     if (it.kind === 'block' && it.shape === 'wall' && isUpright(it)) { out.push(...wallColliders(it, holes.get(it.id) ?? [])); continue; }
+    // open structures (loft bed, tables): one collider per solid part (walk under / up them)
+    const parts = itemSolids(it);
+    if (parts) {
+      parts.forEach((o, k) => {
+        const a = o.a * Math.PI / 180;
+        out.push({ id: `${it.id}#${k}`, cx: o.c.x, cy: o.c.y, ux: Math.cos(a), uy: Math.sin(a), hx: o.h.x, hy: o.h.y, z0: o.c.z - o.h.z, z1: o.c.z + o.h.z });
+      });
+      continue;
+    }
     const o = itemOBB(it);
     const a = o.a * Math.PI / 180;
     out.push({

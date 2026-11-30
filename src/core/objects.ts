@@ -15,6 +15,8 @@ export interface ObjectColor {
   hex: string;
   /** Optional secondary colour (frame / legs / cushion…). */
   hex2?: string;
+  /** Optional third colour (geometry group 2: loft bed mattress + pillow). */
+  hex3?: string;
 }
 
 export interface ObjectVariant {
@@ -156,7 +158,8 @@ import { DESK_DEF } from './objects-desks';
 import { TV_DEF, TABLE_DEF, FRAME_DEF } from './objects-params';
 import { HUMAN_DEF } from './objects-human';
 import { SOFA_DEF } from './objects-sofas';
-OBJECT_DEFS.push(DESK_DEF, TABLE_DEF, CHAIR_DEF, SOFA_DEF, TV_DEF, FRAME_DEF, HUMAN_DEF);
+import { LOFT_DEF } from './objects-loft';
+OBJECT_DEFS.push(DESK_DEF, TABLE_DEF, CHAIR_DEF, SOFA_DEF, LOFT_DEF, TV_DEF, FRAME_DEF, HUMAN_DEF);
 
 export const OBJECT_BY_SHAPE = Object.fromEntries(OBJECT_DEFS.map(d => [d.shape, d])) as Record<BlockShape, ObjectDef>;
 export const OBJECT_GROUPS: { id: ObjectGroup; labelKey: string }[] = [

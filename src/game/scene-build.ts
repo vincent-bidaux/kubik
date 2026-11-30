@@ -318,6 +318,13 @@ function materialsFor(it: EketItem | BlockItem, doc: DesignDoc, mats: GameMateri
   const s = localSize(it);
   const shape = it.shape ?? 'box';
   const oc = colorOf(shape, it.variant, it.color);
+  if (oc && shape === 'loft') {
+    // loft bed: painted / raw wood structure, pine slats, soft mattress + pillow
+    const frame: TriMat = { mat: mats.get(oc.id === 'pine' ? 'wood' : 'plain', oc.hex), snd: 'wood' };
+    const slats: TriMat = { mat: mats.get('wood', oc.hex2 ?? '#d9b98a'), snd: 'wood' };
+    const soft: TriMat = { mat: mats.get('fabric', oc.hex3 ?? '#dfe4ea'), snd: 'soft' };
+    return (g) => (g === 2 ? soft : g === 1 ? slats : frame);
+  }
   if (oc) {
     const kind = (hex: string) => {
       const c = new THREE.Color(hex);

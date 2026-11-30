@@ -7,6 +7,8 @@
 //  4. validity: no overlap of the oriented boxes (core/obb.ts) with other
 //     visible items, z ≥ 0 — items whose "Collisions" switch is off neither
 //     block nor are blocked (core/kallax collides)
+// Open structures (loft bed, tables — core/solids.ts) take part through
+// their solid parts: collisions, magnet targets, surface under the pointer.
 import type { Item, Vec3 } from '../core/types';
 import { collides, frameSize, itemBox, unionBox, worldSize, type Box3 } from '../core/kallax';
 import { frameAxes, itemOBB, obbCorners2D, obbFrameBox, obbFromFrameBox, obbOverlap, obbSupport, fromFrame, toFrame, type OBB } from '../core/obb';
@@ -18,6 +20,7 @@ import { ui } from './context';
 import { fmtCm } from '../core/kallax';
 import { t } from '../core/i18n';
 import { cutsWalls, variantOf } from '../core/objects';
+import { itemSolids } from '../core/solids';
 
 type Axis = 'x' | 'y' | 'z';
 const AXES: Axis[] = ['x', 'y', 'z'];
@@ -137,6 +140,9 @@ export function hangOf(item: Item): { hang: number; depth: number; axis: 'x' | '
  * can sit on a shelf with its stems falling in front of the shelf).
  */
 export function collisionBoxes(item: Item, p: Vec3 = item.position): OBB[] {
+  // open structures (loft bed, tables): their solid parts, so things fit under / inside them
+  const parts = itemSolids(item, p);
+  if (parts) return parts;
   const o = itemOBB(item, p);
   const hg = hangOf(item);
   if (!hg) return [o];
@@ -315,11 +321,13 @@ export function computePlacement(o: PlaceOpts): PlaceResult | null {
     const hb = itemBox(hitItem);
     if (hit.normal.z > 0.5) {
       surface = 'top';
+      // the top of the part hit (open structures: mattress, landing…), else of the item
+      const top = hit.part ? hit.part.c.z + hit.part.h.z : hb.max.z;
       // hanging objects rest their pot base on the surface, the stems fall below it
-      C.z = hb.max.z - (hangOf(item)?.hang ?? 0);
-      const p = vp.rayToPlane(cx, cy, { x: 0, y: 0, z: 1 }, hb.max.z + grab.z) ?? hit.point;
+      C.z = top - (hangOf(item)?.hang ?? 0);
+      const p = vp.rayToPlane(cx, cy, { x: 0, y: 0, z: 1 }, top + grab.z) ?? hit.point;
       C.x = p.x - grab.x + s.w / 2; C.y = p.y - grab.y + s.d / 2;
-      guides.push({ axis: 'z', kind: 'top', targetId: hitItem.id, value: hb.max.z });
+      guides.push({ axis: 'z', kind: 'top', targetId: hitItem.id, value: top });
     } else {
       surface = 'side';
       C.z = hb.min.z;
@@ -351,7 +359,7 @@ export function computePlacement(o: PlaceOpts): PlaceResult | null {
         const nf = toFrame(n, phi);
         const a: Axis = Math.abs(nf.x) > 0.5 ? 'x' : 'y';
         locked[a] = true;
-        const ho = obbFrameBox(itemOBB(hitItem), phi);
+        const ho = obbFrameBox(hit.part ?? itemOBB(hitItem), phi);
         guides.push({ axis: a, kind: 'face', targetId: hitItem.id, value: (nf[a] > 0 ? ho.max : ho.min)[a] });
       } else offFrameFace = true;
     }
@@ -390,19 +398,30 @@ export function computePlacement(o: PlaceOpts): PlaceResult | null {
   /** Squared horizontal displacement of the same-frame magnet (null: it did not catch). */
   let magD2: number | null = null;
   if (settings.snapItems && mates.length) {
-    const boxes = mates.map(it => ({ id: it.id, b: obbFrameBox(itemOBB(it), phi) }));
+    // open structures: each solid part's faces (inner faces of pillars…) are targets; their
+    // horizontal neighbourhood is the whole structure (a Kallax slid under a loft bed lines
+    // up with the pillars' inner faces anywhere along them), the vertical one the part's
+    const boxes = mates.flatMap(it => {
+      const parts = itemSolids(it);
+      if (!parts) { const b = obbFrameBox(itemOBB(it), phi); return [{ id: it.id, b, nb: b }]; }
+      const all = obbFrameBox(itemOBB(it), phi);
+      return parts.map(o => {
+        const b = obbFrameBox(o, phi);
+        return { id: it.id, b, nb: { min: { x: all.min.x, y: all.min.y, z: b.min.z }, max: { x: all.max.x, y: all.max.y, z: b.max.z } } };
+      });
+    });
     const hg = hangOf(item);
     for (const a of AXES) {
       if (locked[a]) continue;
       const gMin = raw[a], gMax = raw[a] + size[a];
       let best: { d: number; kind: 'flush' | 'align'; id: string; value: number } | null = null;
-      for (const { id, b } of boxes) {
+      for (const { id, b, nb } of boxes) {
         // Only consider neighbours: ranges on the two other axes must overlap (within threshold).
         let near = true;
         for (const k of AXES) {
           if (k === a) continue;
           const lo = (k === a ? raw[k] : pos[k]), hi = lo + size[k];
-          if (hi < b.min[k] - thr || lo > b.max[k] + thr) { near = false; break; }
+          if (hi < nb.min[k] - thr || lo > nb.max[k] + thr) { near = false; break; }
         }
         if (!near) continue;
         const cands: [number, 'flush' | 'align', number][] = [
@@ -568,3 +587,11 @@ export function freeSpot(item: Item): Vec3 {
 }
 
 export { boxAt };
+
+// Test / debug hook (dev server, or localStorage 'kallax-designer:debug' = '1').
+try {
+  if (import.meta.env.DEV || localStorage.getItem('kallax-designer:debug') === '1') {
+    const w = window as unknown as { __kd?: Record<string, unknown> };
+    w.__kd = { ...(w.__kd ?? {}), place: { computePlacement, itemsFree, collisionBoxes } };
+  }
+} catch { /* ignore */ }

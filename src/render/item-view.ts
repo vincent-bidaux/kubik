@@ -15,6 +15,7 @@ import { acquireGeometry, geometryKey, releaseGeometry, type ItemGeometry, type 
 import { MaterialLibrary, RO, faceSetOf, type VisualState } from './materials';
 import { itemBox, localSize, worldSize } from '../core/kallax';
 import { itemOBB, type OBB } from '../core/obb';
+import { itemSolids, type Solid } from '../core/solids';
 import { effectiveFinish, kallaxLegsColor } from '../core/finishes';
 import { EKET_LEG_BY_ID, effectiveEketColor } from '../core/eket';
 import { store } from '../core/store';
@@ -29,6 +30,8 @@ export class ItemView {
   readonly box = new THREE.Box3();
   /** Oriented box (picking). */
   obb: OBB;
+  /** Solid parts (open structures: loft bed, tables — core/solids.ts), null for single boxes. */
+  solids: Solid[] | null;
   item: Item;
   geo: ItemGeometry;
   readonly face: THREE.Mesh;
@@ -53,6 +56,7 @@ export class ItemView {
     this.item = item;
     this.holes = holes;
     this.obb = itemOBB(item);
+    this.solids = itemSolids(item);
     this.geo = acquireGeometry(item, holes);
     this.face = new THREE.Mesh(this.geo.face);
     this.prepass = new THREE.Mesh(this.geo.face);
@@ -119,6 +123,7 @@ export class ItemView {
     this.group.updateMatrixWorld(true);
     const b = itemBox(item);
     this.obb = itemOBB(item);
+    this.solids = itemSolids(item);
     this.box.min.set(b.min.x, b.min.y, b.min.z);
     this.box.max.set(b.max.x, b.max.y, b.max.z);
   }
@@ -221,7 +226,7 @@ export class ItemView {
     if (this.item.kind === 'eket') return `${set}|e:${effectiveEketColor(this.item, store.doc.eketFinish)}|${this.item.legs ?? ''}`;
     if (this.item.kind !== 'kallax') {
       const c = this.objectColor();
-      return c ? `${set}|o:${c.hex}|${c.hex2 ?? ''}` : set;
+      return c ? `${set}|o:${c.hex}|${c.hex2 ?? ''}|${c.hex3 ?? ''}` : set;
     }
     return `${set}|${effectiveFinish(this.item, store.doc.finish)}|${store.doc.basket ?? 'naturel'}|${kallaxLegsColor(this.item).id}`;
   }
@@ -242,7 +247,8 @@ export class ItemView {
       // (legs, frame, base…) in `hex2` (group 1); edges in the main colour's tones.
       const main = lib.objectFinish(oc.hex);
       const sec = oc.hex2 ? lib.objectFinish(oc.hex2) : main;
-      this.face.material = this.geo.face.groups.length > 1 ? [main.face[state], sec.face[state]] : main.face[state];
+      const ter = oc.hex3 ? lib.objectFinish(oc.hex3) : sec;
+      this.face.material = this.geo.face.groups.length > 1 ? [main.face[state], sec.face[state], ter.face[state]] : main.face[state];
       this.outer.material = main.lines[state].outer;
       this.inner.material = main.lines[state].inner;
       this.fit.material = main.lines[state].inner;

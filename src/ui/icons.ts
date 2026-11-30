@@ -58,6 +58,7 @@ const P: Record<string, string> = {
   tableLow: '<rect x="2.5" y="10.5" width="19" height="3" rx=".7"/><path d="M4.5 13.5v6.5M19.5 13.5v6.5M4.5 17.3h15"/>',
   tv: '<rect x="2.5" y="4.5" width="19" height="11.5" rx="1"/><path d="M12 16v3.2M8 19.5h8"/><path d="m5.6 9.2 2.6-2.6M6.6 11.6l4-4" opacity=".55"/>',
   tvWall: '<path d="M3.5 3.5h17" opacity=".45"/><path d="M9 3.5v3M15 3.5v3"/><rect x="2.5" y="6.5" width="19" height="11.5" rx="1"/><path d="m5.6 11.2 2.6-2.6M6.6 13.6l4-4" opacity=".55"/>',
+  loft: '<path d="M3.5 3.5v17M13.5 3.5v17M20.5 3.5v17"/><path d="M3.5 10.5h10M3.5 4.5h10M3.5 7.5h3.5M10 7.5h3.5" opacity=".85"/><rect x="5" y="8.4" width="7" height="2.1" rx=".7"/><path d="M13.5 13.5h7M13.5 4.5h7"/><path d="m15.2 13.5-1.2 7M18.8 13.5l1.2 7M14.8 16h5M14.4 18.4h5.8" opacity=".85"/>',
   tableParam: '<rect x="2.5" y="9" width="19" height="2.5" rx=".6"/><path d="M5 11.5v9M19 11.5v9"/><path d="M3 5.5h18M3 4v3M21 4v3" opacity=".6"/>',
   frame: '<rect x="5" y="3" width="14" height="18" rx=".6"/><rect x="7.5" y="5.5" width="9" height="13"/><path d="m8.5 15.8 2.5-3.6 2 2.1 1.4-1.7 1.6 2.4"/>',
   frameClassic: '<rect x="4" y="2.5" width="16" height="19" rx=".6"/><rect x="5.7" y="4.2" width="12.6" height="15.6" opacity=".5"/><rect x="7.6" y="6.1" width="8.8" height="11.8"/><path d="m4 2.5 3.6 3.6M20 2.5l-3.6 3.6M4 21.5l3.6-3.6M20 21.5l-3.6-3.6" opacity=".55"/>',

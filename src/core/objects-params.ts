@@ -20,6 +20,8 @@
 // ─────────────────────────────────────────────────────────────
 import type { ObjectColor, ObjectDef, ObjectVariant } from './objects';
 import type { BlockShape, ObjOpts, Size3 } from './types';
+import type { LocalSolid } from './solids';
+import { LOFT_DEF, LOFT_DEFAULT, loftDims, loftOpts, loftSize } from './objects-loft';
 
 const S = (w: number, d: number, h: number): Size3 => ({ w, d, h });
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -133,16 +135,16 @@ export const FRAME_DEF: ObjectDef = {
   defaultVariant: 'simple', variants: FRAME_VARIANTS,
 };
 
-export const PARAM_DEFS = [TV_DEF, TABLE_DEF, FRAME_DEF];
+export const PARAM_DEFS = [TV_DEF, TABLE_DEF, FRAME_DEF, LOFT_DEF];
 
 // ── helpers ──────────────────────────────────────────────────
-export type ParamShape = 'tv' | 'table' | 'frame';
+export type ParamShape = 'tv' | 'table' | 'frame' | 'loft';
 export function isParamShape(s: BlockShape | undefined): s is ParamShape {
-  return s === 'tv' || s === 'table' || s === 'frame';
+  return s === 'tv' || s === 'table' || s === 'frame' || s === 'loft';
 }
 
 /** The parametric state of an item / library draft. */
-export interface ParamState { shape: ParamShape; variant?: string; size: Size3; opts?: ObjOpts; color?: string }
+export interface ParamState { shape: ParamShape; variant?: string; size: Size3; opts?: ObjOpts; color?: string; mirror?: boolean }
 
 export const tvInch = (o: { opts?: ObjOpts }) => clamp(o.opts?.inch ?? TV_DEFAULT_INCH, TV_MIN_INCH, TV_MAX_INCH);
 export const tvStand = (o: { variant?: string }) => o.variant !== 'wall';
@@ -155,6 +157,7 @@ export const frameStyle = (o: { variant?: string }): FrameStyle => o.variant ===
 export function paramDefaults(shape: ParamShape): ParamState {
   if (shape === 'tv') return { shape, variant: 'stand', size: tvSize(TV_DEFAULT_INCH, true), opts: { inch: TV_DEFAULT_INCH } };
   if (shape === 'table') return { shape, variant: 'square', size: { ...TABLE_SIZE }, opts: { top: TABLE_TOP_DEFAULT, leg: TABLE_LEG_DEFAULT.square } };
+  if (shape === 'loft') return { shape, variant: 'landing', size: loftSize(LOFT_DEFAULT), opts: loftOpts(LOFT_DEFAULT) };
   return { shape, variant: 'simple', size: frameSize('simple', 50, 70) };
 }
 
@@ -173,6 +176,11 @@ export function syncParam(st: { shape?: BlockShape; variant?: string; size: Size
     if (st.opts?.round) s.d = s.w;
     st.size = s;
     st.opts = { ...st.opts, top: tableTop({ ...st, size: s }), leg: tableLeg(st) };
+  } else if (st.shape === 'loft') {
+    const d = loftDims(st);
+    st.variant = 'landing';
+    st.opts = loftOpts(d, st.opts);
+    st.size = loftSize(d);
   } else if (st.shape === 'frame') {
     const f = FRAME_PROFILE[frameStyle(st)];
     const min = 2 * f.p + 4;
@@ -245,4 +253,73 @@ export function keepWallAnchor(
   p.y = cy - w1.d / 2;
   p.z = Math.max(0, p.z - dh / 2);
   for (const k of ['x', 'y', 'z'] as const) p[k] = Math.round(p[k] * 1000) / 1000;
+}
+
+/**
+ * Solid parts of a custom table (core/solids.ts): the top (with its apron
+ * for square / tapered legs) and the legs, so chairs slide under the top.
+ * Mirrors the geometry of render/furniture-params.ts buildTable.
+ */
+export function tableSolids(o: { variant?: string; opts?: ObjOpts; size: Size3 }): LocalSolid[] {
+  const w = Math.max(o.size.w, 20), d = Math.max(o.size.d, 20), h = Math.max(o.size.h, 10);
+  const style = tableStyle(o), T = tableTop(o), L = tableLeg(o);
+  const round = !!o.opts?.round;
+  const zt = h - T;
+  const cx = w / 2, cy = d / 2, R = Math.min(w, d) / 2, i = TABLE_LEG_INSET;
+  const out: LocalSolid[] = [];
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, top = false) =>
+    out.push({ min: [x0, y0, z0], max: [x1, y1, z1], ...(top ? { top: true } : {}) });
+  const apron = !round && (style === 'square' || style === 'tapered') ? Math.min(7, zt * 0.15) : 0;
+  box(0, 0, zt - apron, w, d, h, true);
+  const corners = (side: number): [number, number][] => {
+    if (round) {
+      const a = (R - i - side / 2) * Math.SQRT1_2 * 0.92;
+      return [[cx - a, cy - a], [cx + a, cy - a], [cx + a, cy + a], [cx - a, cy + a]];
+    }
+    const s = i + side / 2;
+    return [[s, s], [w - s, s], [w - s, d - s], [s, d - s]];
+  };
+  const legs = (side: number) => { for (const [x, y] of corners(side)) box(x - side / 2, y - side / 2, 0, x + side / 2, y + side / 2, zt); };
+  switch (style) {
+    case 'square': case 'round': case 'tapered': legs(L); break;
+    case 'hairpin': legs(10); break;
+    case 'trestle': {
+      const half = round ? R * 0.5 : Math.max(w / 2 - Math.max(8, w * 0.1) - L / 2, 4);
+      const yHalf = round ? Math.sqrt(R * R - half * half) - 3 : d / 2 - 4;
+      for (const xc of [cx - half, cx + half]) box(xc - L / 2, cy - yHalf, 0, xc + L / 2, cy + yHalf, zt);
+      break;
+    }
+    case 'pedestal': {
+      const rb = Math.max(18, Math.min(35, R * 0.62));
+      box(cx - rb, cy - rb, 0, cx + rb, cy + rb, 4);
+      box(cx - L / 2, cy - L / 2, 0, cx + L / 2, cy + L / 2, zt);
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * After a parameter edit of a loft bed: keep its BACK plane (local +Y, the
+ * wall side) and its head end (local x = 0) in place, so a bed against a
+ * wall stays against it when its depth or ladder changes (instead of growing
+ * from the AABB min corner). Upright items only; z unchanged.
+ */
+export function keepBackAnchor(
+  before: { size: Size3; rotation: number; tilt?: { x: number; y: number } },
+  after: { size: Size3; rotation: number; position: { x: number; y: number; z: number } },
+): void {
+  if (before.tilt && (before.tilt.x || before.tilt.y)) return;
+  const r = (after.rotation * Math.PI) / 180;
+  const snap = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
+  const c = snap(Math.cos(r)), s = snap(Math.sin(r));
+  const aabb = (z: Size3) => ({ w: Math.abs(c) * z.w + Math.abs(s) * z.d, d: Math.abs(s) * z.w + Math.abs(c) * z.d });
+  const w0 = aabb(before.size), w1 = aabb(after.size);
+  const dw = after.size.w - before.size.w, dd = after.size.d - before.size.d;
+  // centre shift in local axes (+dw/2 along x, −dd/2 along y), turned to the world
+  const lx = dw / 2, ly = -dd / 2;
+  const p = after.position;
+  const cx = p.x + w0.w / 2 + c * lx - s * ly, cy = p.y + w0.d / 2 + s * lx + c * ly;
+  p.x = Math.round((cx - w1.w / 2) * 1000) / 1000;
+  p.y = Math.round((cy - w1.d / 2) * 1000) / 1000;
 }

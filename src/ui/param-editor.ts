@@ -13,13 +13,14 @@ import {
   type FramePresetId, type FrameStyle, type ParamShape, type TableLegStyle,
 } from '../core/objects-params';
 import { colorOf, variantOf } from '../core/objects';
+import { LOFT_APRON, LOFT_BOARD_DOWN, LOFT_LIMITS, LOFT_P, LOFT_PLATFORM, loftDims, loftSize } from '../core/objects-loft';
 import { h } from './dom';
 import { numberField, segmented, switchRow, tip, type NumberField } from './controls';
 import { colorPicker } from './variant-picker';
 import { fmtInch } from './object-labels';
 
 /** What the editors read and write (a BlockItem or a library draft). */
-export interface ParamTarget { shape?: BlockShape; variant?: string; size: Size3; opts?: ObjOpts; color?: string }
+export interface ParamTarget { shape?: BlockShape; variant?: string; size: Size3; opts?: ObjOpts; color?: string; mirror?: boolean }
 export type ParamMutator = (st: ParamTarget) => void;
 
 export interface ParamEditor {
@@ -117,6 +118,60 @@ export function paramEditor(shape: ParamShape, o: { change: (m: ParamMutator) =>
       top.set(tableTop(st)); leg.set(tableLeg(st));
       round.set(!!st.opts?.round);
       round.input.disabled = dis;
+    });
+  } else if (shape === 'loft') {
+    // loft bed: block lengths, width, heights (outside of the pillars), ladder, side, mattress, back bars
+    const lim = LOFT_LIMITS;
+    const f = (k: keyof ObjOpts, label: string, aria: string, range: readonly [number, number], axis?: 'x' | 'y' | 'z') => {
+      const nf = numberField({
+        label, ariaLabel: aria, axis, value: 0, step: 0.5, min: range[0], max: range[1], suffix: 'cm',
+        onCommit: v => change(st => opt(st, { [k]: v } as ObjOpts)),
+      });
+      tip(nf.el, aria);
+      return nf;
+    };
+    const fBed = f('loftBed', t('obj.loft.bed'), t('obj.loft.bedAria'), lim.bed, 'x');
+    const fLand = f('loftLand', t('obj.loft.land'), t('obj.loft.landAria'), lim.land, 'x');
+    const fWidth = f('loftWidth', t('obj.loft.width'), t('obj.loft.widthAria'), lim.width, 'y');
+    const fLandH = f('loftLandH', t('obj.loft.landH'), t('obj.loft.landHAria'), lim.landH, 'z');
+    const fDeck = f('loftDeck', t('obj.loft.deck'), t('obj.loft.deckAria'), lim.deck, 'z');
+    const fH = f('loftH', t('obj.loft.height'), t('obj.loft.heightAria'), lim.height, 'z');
+    const fLadder = f('loftLadder', t('obj.loft.ladder'), t('obj.loft.ladderAria'), lim.ladder, 'y');
+    const steps = chipRow(t('obj.loft.stepsAria'), [3, 4, 5, 6].map(n => ({
+      label: String(n), tip: t('obj.loft.stepsTip', { n }),
+      on: st => loftDims(st).steps === n, pick: st => opt(st, { loftSteps: n }),
+    })), change);
+    const sideSeg = segmented<'l' | 'r'>({
+      ariaLabel: t('obj.loft.sideAria'), size: 'sm', value: 'r', cls: 'param-seg handle-seg',
+      options: [{ value: 'l', label: t('obj.loft.sideLeft') }, { value: 'r', label: t('obj.loft.sideRight') }],
+      onChange: v => change(st => { if (v === 'l') st.mirror = true; else delete st.mirror; }),
+    });
+    const mat = switchRow({
+      label: t('obj.loft.mattress'), hint: t('obj.loft.mattressHint'), icon: 'bed', value: true,
+      onChange: v => change(st => { const o = { ...st.opts }; if (v) delete o.loftMattress; else o.loftMattress = false; st.opts = o; }),
+    });
+    const bars = switchRow({
+      label: t('obj.loft.bars'), hint: t('obj.loft.barsHint'), icon: 'loft', value: true,
+      onChange: v => change(st => { const o = { ...st.opts }; if (v) delete o.loftBars; else o.loftBars = false; st.opts = o; }),
+    });
+    const note = h('p', { class: 'hint variant-note param-note' });
+    fields.push(fBed, fLand, fWidth, fLandH, fDeck, fH, fLadder, sideSeg);
+    parts.push(h('div', { class: 'fields-3' }, fBed.el, fLand.el, fWidth.el), h('div', { class: 'fields-3' }, fLandH.el, fDeck.el, fH.el),
+      h('div', { class: 'fields-2' }, fLadder.el),
+      row(t('obj.loft.steps'), steps.el), row(t('obj.loft.side'), sideSeg.el), mat.el, bars.el, note);
+    setters.push((st, dis) => {
+      const d = loftDims(st);
+      fBed.set(d.bed); fLand.set(d.land); fWidth.set(d.width);
+      fLandH.set(d.landH); fDeck.set(d.deck); fH.set(d.height); fLadder.set(d.ladder);
+      steps.set(st, dis);
+      sideSeg.set(st.mirror ? 'l' : 'r');
+      mat.set(d.mattress); mat.input.disabled = dis;
+      bars.set(d.bars); bars.input.disabled = dis;
+      const s = loftSize(d);
+      note.textContent = t('obj.loft.note', {
+        w: fmtCm(s.w), d: fmtCm(s.d), h: fmtCm(s.h),
+        under: fmtCm(d.deck - LOFT_BOARD_DOWN), land: fmtCm(d.landH - LOFT_PLATFORM - LOFT_APRON), inner: fmtCm(d.land - 2 * LOFT_P),
+      });
     });
   } else {
     const style = segmented<FrameStyle>({
